@@ -31,6 +31,8 @@ export interface PublicProperty {
   destacada: boolean;
   fechaPublicacion: string;
   anunciante: string;
+  /** True when an admin approved the folio real (the documents themselves are never public). */
+  documentacionVerificada: boolean;
 }
 
 export interface CatalogFilters {

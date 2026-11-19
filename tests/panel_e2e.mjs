@@ -3,8 +3,23 @@ import { spawn } from 'node:child_process';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateSync, crc32 } from 'node:zlib';
 
 const OUT = process.argv[2];
+
+/** Small valid PNG (striped page) used as a scanned document. */
+function pngFile(path) {
+  const w = 300, h = 200;
+  const rows = Buffer.concat(Array.from({ length: h }, (_, y) => Buffer.concat([Buffer.from([0]), Buffer.alloc(w * 3, (y >> 4) % 2 ? 230 : 250)])));
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type), data])) >>> 0);
+    return Buffer.concat([len, Buffer.from(type), data, crc]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr.set([8, 2, 0, 0, 0], 8);
+  writeFileSync(path, Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]));
+  return path;
+}
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const WEB = 'http://localhost:4200';
 const API = 'http://localhost:5160/api';
@@ -100,6 +115,21 @@ try {
   await sleep(2500);
   const list = await text();
   check('anuncio creado aparece en Mis propiedades', list.includes('Departamento luminoso en Sirari'), list);
+
+  // Upload a document of the property and open it in the watermark viewer
+  await go(await evaluate(`[...document.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Editar').href`), 3000);
+  const { root } = await send('DOM.getDocument', { depth: -1 });
+  const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: 'app-listing-documents input[type=file]' });
+  check('seccion de documentos en la edicion', !!nodeId);
+  await send('DOM.setFileInputFiles', { nodeId, files: [pngFile(join(OUT, 'folio-prueba.png'))] });
+  await sleep(2500);
+  const docs = await evaluate('document.querySelector("app-listing-documents").innerText');
+  check('documento subido queda en revision', docs.includes('folio-prueba.png') && docs.includes('En revisión'), docs);
+  await evaluate(`[...document.querySelectorAll('app-listing-documents button')].find((b) => b.textContent.trim() === 'Ver').click()`);
+  await sleep(2500);
+  check('visor muestra la copia con marca', await evaluate('(() => { const i = document.querySelector("app-document-viewer img"); return !!i && i.naturalWidth > 0; })()'));
+  await shot('documento-visor.png');
+  await evaluate(`document.querySelector('app-document-viewer button').click()`);
   await shot('panel-propiedades.png');
 
   // Plan limit message from the API is shown in the form
@@ -138,7 +168,20 @@ try {
     document.querySelector('form button[type=submit]').click();
   })()`);
   await sleep(3000);
-  check('admin -> verificaciones', (await evaluate('location.pathname')) === '/panel/admin/verificaciones', await evaluate('location.href'));
+  check('admin -> resumen', (await evaluate('location.pathname')) === '/panel/admin', await evaluate('location.href'));
+  check('resumen admin con metricas', (await text()).includes('Para atender'), await text());
+  await shot('admin-resumen.png');
+  await go(`${WEB}/panel/admin/documentos`);
+  check('cola de documentos muestra el folio', (await text()).includes('Departamento luminoso en Sirari'), await text());
+  await shot('admin-documentos.png');
+  await go(`${WEB}/panel/admin/anunciantes`);
+  check('listado de anunciantes', (await text()).includes('Lucía Demo'), await text());
+  await shot('admin-anunciantes.png');
+  await evaluate(`[...document.querySelectorAll('a')].find((a) => a.textContent.includes('Lucía Demo')).click()`);
+  await sleep(2500);
+  check('ficha del anunciante', (await text()).includes('Suspender cuenta'), await text());
+  await shot('admin-ficha.png');
+  await go(`${WEB}/panel/admin/verificaciones`);
   check('admin ve a Lucía pendiente', (await text()).includes('Lucía Demo'), await text());
   await shot('admin-verificaciones.png');
   await go(`${WEB}/panel/admin/pagos`);
@@ -146,10 +189,10 @@ try {
 
   // Mobile layout of the panel
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-  await go(`${WEB}/panel/admin/pagos`);
+  await go(`${WEB}/panel/admin/anunciantes`);
   const overflow = await evaluate('[...document.querySelectorAll("body *")].some((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && !e.closest(".table-wrap"))');
   check('sin scroll horizontal en movil', !overflow);
-  await shot('admin-pagos-movil.png');
+  await shot('admin-anunciantes-movil.png');
 
   check('sin errores en consola', events.length === 0, events.join(' | '));
 } catch (e) {

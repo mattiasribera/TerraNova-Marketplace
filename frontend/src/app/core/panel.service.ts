@@ -3,7 +3,19 @@ import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, throwError } from 'rxjs';
 import { API_URL } from './api.config';
 import { ApiResponse } from './models';
-import { AdvertiserProfile, Inquiry, Listing, PendingAdvertiser, Subscription } from './panel.models';
+import {
+  AdminAdvertiser,
+  AdminAdvertiserDetail,
+  AdminSummary,
+  AdvertiserProfile,
+  AdvertiserStatus,
+  DocumentType,
+  Inquiry,
+  Listing,
+  PendingAdvertiser,
+  PropertyDocument,
+  Subscription,
+} from './panel.models';
 
 /** Authenticated endpoints used by the web panel (the token is added by authInterceptor). */
 @Injectable({ providedIn: 'root' })
@@ -41,6 +53,33 @@ export class PanelService {
         return r.valor;
       }),
       catchError((e) => throwError(() => (e instanceof HttpErrorResponse ? this.error(e) : e))),
+    );
+  }
+
+  // ----- Property documents (owner advertiser or Admin) -----
+  propertyDocuments(propertyId: number): Observable<PropertyDocument[]> {
+    return this.get<PropertyDocument[]>(`/Documento/Propiedad/${propertyId}`);
+  }
+  /** Uploads a private document image of the advertiser's own listing. */
+  uploadDocument(propertyId: number, type: DocumentType, file: File): Observable<PropertyDocument> {
+    const form = new FormData();
+    form.append('archivo', file);
+    const url = `${this.api}/Documento/Subir/${propertyId}?tipo=${encodeURIComponent(type)}`;
+    return this.http.post<ApiResponse<PropertyDocument>>(url, form).pipe(
+      map((r) => {
+        if (!r.esCorrecto || !r.valor) throw new Error(r.mensaje ?? 'No se pudo subir el documento');
+        return r.valor;
+      }),
+      catchError((e) => throwError(() => (e instanceof HttpErrorResponse ? this.error(e) : e))),
+    );
+  }
+  deleteDocument(id: number): Observable<string> {
+    return this.send('delete', `/Documento/${id}`);
+  }
+  /** Watermarked copy of a document (JPEG). The original is never served. */
+  viewDocument(id: number): Observable<Blob> {
+    return this.http.get(`${this.api}/Documento/Ver/${id}`, { responseType: 'blob' }).pipe(
+      catchError((e: HttpErrorResponse) => throwError(() => this.error(e))),
     );
   }
 
@@ -83,6 +122,36 @@ export class PanelService {
     return this.send('put', `/Verificacion/Observar/${id}`, { motivo });
   }
 
+  pendingDocuments(): Observable<PropertyDocument[]> {
+    return this.get<PropertyDocument[]>('/Documento/Pendientes');
+  }
+  approveDocument(id: number): Observable<string> {
+    return this.send('put', `/Documento/Aprobar/${id}`, {});
+  }
+  rejectDocument(id: number, motivo: string): Observable<string> {
+    return this.send('put', `/Documento/Rechazar/${id}`, { motivo });
+  }
+  adminSummary(): Observable<AdminSummary> {
+    return this.get<AdminSummary>('/Admin/Resumen');
+  }
+  adminAdvertisers(search = '', status: AdvertiserStatus | '' = ''): Observable<AdminAdvertiser[]> {
+    const query = `?buscar=${encodeURIComponent(search)}&estado=${encodeURIComponent(status)}`;
+    return this.get<AdminAdvertiser[]>(`/Admin/Anunciantes${query}`);
+  }
+  adminAdvertiser(id: number): Observable<AdminAdvertiserDetail> {
+    return this.get<AdminAdvertiserDetail>(`/Admin/Anunciantes/${id}`);
+  }
+  suspendAdvertiser(id: number, motivo: string): Observable<string> {
+    return this.send('put', `/Admin/Anunciantes/${id}/Suspender`, { motivo });
+  }
+  reactivateAdvertiser(id: number): Observable<string> {
+    return this.send('put', `/Admin/Anunciantes/${id}/Reactivar`, {});
+  }
+  /** Moderation: takes down any listing, with a reason. */
+  removeListing(id: number, motivo: string): Observable<string> {
+    return this.send('put', `/Admin/Propiedades/${id}/Retirar`, { motivo });
+  }
+
   // ----- helpers -----
   private get<T>(path: string): Observable<T> {
     return this.http.get<ApiResponse<T>>(`${this.api}${path}`).pipe(
@@ -91,7 +160,7 @@ export class PanelService {
     );
   }
 
-  private send(method: 'post' | 'put', path: string, body: unknown): Observable<string> {
+  private send(method: 'post' | 'put' | 'delete', path: string, body?: unknown): Observable<string> {
     return this.http.request<ApiResponse<unknown>>(method, `${this.api}${path}`, { body }).pipe(
       map((r) => {
         if (!r.esCorrecto) throw new Error(r.mensaje ?? 'Operación rechazada');

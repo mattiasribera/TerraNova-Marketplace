@@ -6,7 +6,7 @@ import { Role } from './panel.models';
 /** First page of the panel for each role. */
 const HOME: Record<Role, string> = {
   Anunciante: '/panel',
-  Admin: '/panel/admin/verificaciones',
+  Admin: '/panel/admin',
   Agente: '/panel/consultas',
 };
 

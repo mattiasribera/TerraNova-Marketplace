@@ -25,6 +25,10 @@ import { PricePipe } from '../../shared/price.pipe';
               <span>
                 <span class="tag">{{ l.estado }}</span>
                 @if (l.destacada) { <span class="tag accent">Destacada</span> }
+                @if (l.documentacionVerificada) { <span class="tag verified">Papeles verificados</span> }
+                @if (l.documentosPendientes) {
+                  <span class="tag accent">{{ l.documentosPendientes }} {{ l.documentosPendientes === 1 ? 'documento' : 'documentos' }} en revisión</span>
+                }
                 @if (l.consultasNuevas) { <a routerLink="/panel/consultas" class="tag new">{{ l.consultasNuevas }} consultas nuevas</a> }
               </span>
             </div>
@@ -53,6 +57,7 @@ import { PricePipe } from '../../shared/price.pipe';
     .tag { display: inline-block; margin: 2px 4px 0 0; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); text-decoration: none; }
     .tag.accent { background: #fff3cd; color: #6b5000; }
     .tag.new { background: var(--brand); color: #fff; }
+    .tag.verified { font-weight: 600; }
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
     @media (max-width: 560px) { .row { grid-template-columns: 72px minmax(0, 1fr); } .row img { width: 72px; height: 56px; } .row-actions { grid-column: 1 / -1; justify-content: flex-start; } }
   `,

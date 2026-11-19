@@ -23,6 +23,9 @@ import { PropertyMap } from './property-map';
             <p class="price">{{ p.precio | price: p.tipoOperacion }}
               <span class="tag">{{ p.tipoOperacion }}</span>
               @if (p.estado === 'Reservada') { <span class="tag warn">Reservada</span> }
+              @if (p.documentacionVerificada) {
+                <span class="tag verified" title="Un administrador revisó el folio real de esta propiedad">Papeles verificados</span>
+              }
             </p>
 
             <dl class="facts">
@@ -72,6 +75,7 @@ import { PropertyMap } from './property-map';
     .price { font-size: 26px; font-weight: 700; color: var(--brand); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .tag { font-size: 13px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); }
     .warn { background: #fff3cd; color: #7a5a00; }
+    .verified { font-weight: 700; border: 1px solid var(--brand); }
     .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 16px 0; }
     .facts div { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
     dt { font-size: 12px; color: var(--muted); }

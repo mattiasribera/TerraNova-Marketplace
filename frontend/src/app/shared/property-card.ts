@@ -19,6 +19,9 @@ import { PricePipe } from './price.pipe';
       </div>
       <div class="body">
         <strong class="price">{{ p.precio | price: p.tipoOperacion }}</strong>
+        @if (p.documentacionVerificada) {
+          <span class="verified" title="Un administrador revisó el folio real de esta propiedad">Papeles verificados</span>
+        }
         <h3>{{ p.titulo }}</h3>
         <p class="muted">{{ p.zona }} · {{ p.tipo }}</p>
         <p class="muted">
@@ -45,6 +48,10 @@ import { PricePipe } from './price.pipe';
     .featured { left: auto; right: 10px; background: var(--accent); color: #1a1a1a; }
     .body { padding: 14px 16px 16px; }
     .price { font-size: 20px; color: var(--brand); }
+    .verified {
+      display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; vertical-align: 3px;
+      background: var(--brand-soft); color: var(--brand); font-size: 12px; font-weight: 600;
+    }
     h3 { margin: 6px 0 4px; font-size: 16px; }
     .muted { margin: 2px 0; color: var(--muted); font-size: 14px; }
   `,

@@ -83,6 +83,28 @@ export const routes: Routes = [
         loadComponent: () => import('./features/panel/plan.page').then((m) => m.PlanPage),
       },
       {
+        path: 'admin',
+        pathMatch: 'full',
+        canActivate: [roleGuard('Admin')],
+        loadComponent: () => import('./features/panel/admin/summary.page').then((m) => m.AdminSummaryPage),
+      },
+      {
+        path: 'admin/anunciantes',
+        canActivate: [roleGuard('Admin')],
+        loadComponent: () => import('./features/panel/admin/advertisers.page').then((m) => m.AdminAdvertisersPage),
+      },
+      {
+        path: 'admin/anunciantes/:id',
+        canActivate: [roleGuard('Admin')],
+        loadComponent: () =>
+          import('./features/panel/admin/advertiser-detail.page').then((m) => m.AdminAdvertiserDetailPage),
+      },
+      {
+        path: 'admin/documentos',
+        canActivate: [roleGuard('Admin')],
+        loadComponent: () => import('./features/panel/admin/documents.page').then((m) => m.AdminDocumentsPage),
+      },
+      {
         path: 'admin/verificaciones',
         canActivate: [roleGuard('Admin')],
         loadComponent: () => import('./features/panel/admin-pages').then((m) => m.VerificationsPage),

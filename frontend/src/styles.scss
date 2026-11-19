@@ -70,3 +70,18 @@ label.check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px;
 .alert p { margin: 6px 0 0; }
 .alert.warn { background: #fff3cd; color: #5c4400; }
 .alert.ok { background: var(--brand-soft); color: var(--brand); }
+
+/* ===== Status tags and tables shared by the panel ===== */
+.tag {
+  display: inline-block; margin: 2px 4px 0 0; padding: 2px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 500; background: var(--brand-soft); color: var(--brand);
+  text-decoration: none; white-space: nowrap;
+}
+.tag.ok { background: var(--brand-soft); color: var(--brand); }
+.tag.warn { background: #fff3cd; color: #6b5000; }
+.tag.bad { background: #fde7e5; color: #8c1d16; }
+.tag.off { background: var(--border); color: var(--muted); }
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.table-wrap table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table-wrap th, .table-wrap td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.table-wrap tr:last-child td { border-bottom: none; }

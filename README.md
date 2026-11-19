@@ -82,13 +82,27 @@ La gestión interna heredada (clientes, ventas, visitas, trabajadores, propiedad
 Cambios de base de datos: `BaseDatos/Actualizaciones.sql` (idempotente) se aplica en **cada** inicio de la API,
 así una base ya creada recibe las tablas y columnas nuevas sin perder datos.
 
+## Documentos y panel admin (fase 3)
+
+- Cada anunciante sube los **papeles de su propiedad** (folio real, título, plano, impuestos, autorización) desde
+  la edición de la propiedad. Por ahora: fotos o escaneos JPG/PNG/WEBP, hasta 8 MB y 10 por propiedad.
+- Los originales se guardan **fuera de `wwwroot`** (`AlmacenPrivado/documentos`, configurable con
+  `Documentos:Carpeta`) y **nunca** se sirven directo: `GET /api/Documento/Ver/{id}` devuelve una copia con
+  marca de agua diagonal "SOLO PARA VERIFICACIÓN · SIN VALIDEZ LEGAL", el usuario que la mira y la fecha.
+- Solo los ven el anunciante dueño y el admin. El público solo ve la insignia **"Papeles verificados"** cuando
+  el admin aprueba el folio real.
+- Panel admin: `/panel/admin` (métricas), `/panel/admin/anunciantes` (búsqueda, ficha con propiedades,
+  documentos y pagos, suspender/reactivar), `/panel/admin/documentos` (cola de revisión), verificaciones y pagos.
+- Una cuenta suspendida pierde el acceso en la siguiente petición aunque su token siga vigente.
+
 ## Pruebas
 
 Con la API (5160) y el sitio (4200) corriendo:
 
 ```bash
 python tests/api_fase2.py     # 34 casos contra la API real (permisos, límites, pagos, verificación)
-node tests/panel_e2e.mjs .     # navegador real (Edge headless): registro, panel, mapa, admin, móvil
+python tests/api_fase3.py     # 30 casos: documentos privados, marca de agua, admin, suspensión
+node tests/panel_e2e.mjs .     # navegador real (Edge headless): registro, panel, mapa, documentos, admin, móvil
 ```
 
 Crean datos de prueba en la base local. El registro está limitado a 5 por hora por IP: si dan 429, reiniciar la API.

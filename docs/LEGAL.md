@@ -37,9 +37,19 @@
 - Folio real declarado por propiedad (opcional).
 - Cobro de planes por QR/transferencia con aprobación manual y registro del número de factura.
 
+## Implementado en la fase 3
+
+- Documentos de la propiedad privados (dueño + admin), mostrados siempre con marca de agua "sin validez legal"
+  que identifica quién los vio y cuándo; los originales no tienen URL pública y se re-codifican sin metadatos.
+- Insignia pública "Papeles verificados" sin exponer los documentos.
+- Suspensión de cuentas y retiro de avisos con motivo (moderación).
+
 ## Pendiente
 
 - Emitir las facturas en el SIN (facturación electrónica en línea) con el NIT de la empresa.
 - Pasarela de pago automática (requiere contrato con un proveedor).
 - Vencimiento de planes: hoy los límites se controlan al publicar; falta retirar destacadas al vencer.
+- Aceptar PDF (escrituras digitales de Derechos Reales) con marca de agua.
+- Cifrar los documentos en disco y definir plazo de borrado en la política de privacidad.
+- Al borrar una propiedad desde la app interna, también borrar sus archivos de documentos.
 - Revisión final de términos y privacidad por un abogado.

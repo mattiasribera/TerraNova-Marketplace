@@ -5,6 +5,7 @@ import { MarketplaceService } from '../../core/marketplace.service';
 import { Listing } from '../../core/panel.models';
 import { PanelService } from '../../core/panel.service';
 import { LocationPicker } from '../../shared/location-picker';
+import { ListingDocuments } from './listing-documents';
 
 const EMPTY: Listing = {
   id: 0, titulo: '', tipo: 'Casa', tipoOperacion: 'Venta', direccion: '', zona: '', precio: 0, areaM2: 0,
@@ -13,7 +14,7 @@ const EMPTY: Listing = {
 
 @Component({
   selector: 'app-listing-form-page',
-  imports: [FormsModule, RouterLink, LocationPicker],
+  imports: [FormsModule, RouterLink, LocationPicker, ListingDocuments],
   template: `
     <a routerLink="/panel/propiedades">&larr; Mis propiedades</a>
     <h1>{{ listing().id ? 'Editar propiedad' : 'Publicar propiedad' }}</h1>
@@ -84,6 +85,12 @@ const EMPTY: Listing = {
           <a class="btn outline" routerLink="/panel/propiedades">Cancelar</a>
         </div>
       </form>
+
+      @if (listing().id > 0) {
+        <app-listing-documents [propertyId]="listing().id" />
+      } @else {
+        <p class="muted hint">Guardá la propiedad para poder subir sus documentos.</p>
+      }
     } @else {
       <p class="muted">Cargando...</p>
     }
@@ -94,6 +101,7 @@ const EMPTY: Listing = {
     .photo img { width: 160px; height: 110px; object-fit: cover; border-radius: 8px; background: var(--border); }
     .upload { cursor: pointer; }
     .actions { display: flex; gap: 8px; }
+    .hint { margin-top: 16px; }
   `,
 })
 export class ListingFormPage implements OnInit {

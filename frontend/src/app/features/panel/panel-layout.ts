@@ -19,6 +19,9 @@ import { AuthService } from '../../core/auth.service';
         }
         @if (auth.role() === 'Admin') {
           <span class="group">Administración</span>
+          <a routerLink="/panel/admin" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="active">Resumen</a>
+          <a routerLink="/panel/admin/anunciantes" routerLinkActive="active">Anunciantes</a>
+          <a routerLink="/panel/admin/documentos" routerLinkActive="active">Documentos</a>
           <a routerLink="/panel/admin/verificaciones" routerLinkActive="active">Verificaciones</a>
           <a routerLink="/panel/admin/pagos" routerLinkActive="active">Pagos y facturas</a>
         }
