@@ -1,0 +1,29 @@
+<header class="topbar">
+  <div class="container bar">
+    <a routerLink="/" class="logo">Terra<span>Nova</span></a>
+    <nav>
+      <a routerLink="/propiedades" [queryParams]="{ operacion: 'Venta' }" routerLinkActive="active">Comprar</a>
+      <a routerLink="/propiedades" [queryParams]="{ operacion: 'Alquiler' }">Alquilar</a>
+      <a routerLink="/planes" routerLinkActive="active" class="btn small">Publicar</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <router-outlet />
+</main>
+
+<footer class="footer">
+  <div class="container cols">
+    <div>
+      <strong>TerraNova</strong>
+      <p>Plataforma de anuncios inmobiliarios. No intervenimos en las operaciones ni manejamos el dinero de las partes.</p>
+    </div>
+    <nav>
+      <a routerLink="/legal/terminos">Términos y condiciones</a>
+      <a routerLink="/legal/privacidad">Política de privacidad</a>
+      <a routerLink="/legal/impuestos">Guía de impuestos</a>
+    </nav>
+  </div>
+  <p class="container copy">&copy; {{ year }} TerraNova · Santa Cruz, Bolivia</p>
+</footer>
