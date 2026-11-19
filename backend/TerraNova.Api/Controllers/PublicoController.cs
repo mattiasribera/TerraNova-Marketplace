@@ -16,8 +16,6 @@ namespace TerraNova.Api.Controllers;
 [AllowAnonymous]
 public class PublicoController : ControllerBase
 {
-    // Estados que se muestran en el catalogo (las vendidas ya no se ofrecen)
-    private static readonly string[] EstadosVisibles = ["Disponible", "Reservada"];
     private const int TamanioMaximo = 48;
 
     private readonly TerraNovaDbContext Contexto;
@@ -38,7 +36,7 @@ public class PublicoController : ControllerBase
         pagina = Math.Max(1, pagina);
         tamanio = Math.Clamp(tamanio, 1, TamanioMaximo);
 
-        var Consulta = Contexto.Propiedades.AsNoTracking().Where(p => EstadosVisibles.Contains(p.Estado));
+        var Consulta = Contexto.Propiedades.AsNoTracking().Where(ServicioPlanes.VisibleEnCatalogo);
 
         if (!string.IsNullOrWhiteSpace(operacion)) Consulta = Consulta.Where(p => p.TipoOperacion == operacion);
         if (!string.IsNullOrWhiteSpace(tipo)) Consulta = Consulta.Where(p => p.Tipo == tipo);
@@ -69,7 +67,7 @@ public class PublicoController : ControllerBase
     public async Task<IActionResult> Propiedad(int id)
     {
         var Propiedad = await Proyectar(Contexto.Propiedades.AsNoTracking()
-                .Where(p => p.Id == id && EstadosVisibles.Contains(p.Estado)))
+                .Where(ServicioPlanes.VisibleEnCatalogo).Where(p => p.Id == id))
             .FirstOrDefaultAsync();
 
         if (Propiedad is null)
@@ -82,7 +80,7 @@ public class PublicoController : ControllerBase
     [HttpGet("Filtros")]
     public async Task<IActionResult> Filtros()
     {
-        var Visibles = Contexto.Propiedades.AsNoTracking().Where(p => EstadosVisibles.Contains(p.Estado));
+        var Visibles = Contexto.Propiedades.AsNoTracking().Where(ServicioPlanes.VisibleEnCatalogo);
         var Valor = new Dictionary<string, List<string>>
         {
             ["zonas"] = await Visibles.Select(p => p.Zona).Distinct().OrderBy(z => z).ToListAsync(),
@@ -130,7 +128,7 @@ public class PublicoController : ControllerBase
                 return BadRequest(Error("La fecha de la visita no puede estar en el pasado"));
         }
 
-        var Existe = await Contexto.Propiedades.AnyAsync(p => p.Id == Datos.IdPropiedad && EstadosVisibles.Contains(p.Estado));
+        var Existe = await Contexto.Propiedades.Where(ServicioPlanes.VisibleEnCatalogo).AnyAsync(p => p.Id == Datos.IdPropiedad);
         if (!Existe)
             return NotFound(Error("La propiedad ya no está publicada"));
 

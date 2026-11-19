@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace TerraNova.Api.Models;
@@ -41,6 +41,9 @@ public partial class Propiedad
 
     // Marketplace: aparece primero en el catalogo (beneficio de los planes pagos)
     public bool Destacada { get; set; }
+
+    // Numero de folio real en Derechos Reales (declarado por el anunciante)
+    public string? FolioReal { get; set; }
 
     public virtual ICollection<Consulta> Consultas { get; set; } = new List<Consulta>();
 

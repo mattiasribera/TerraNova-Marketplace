@@ -26,6 +26,9 @@ namespace TerraNova.Api.Controllers
         public async Task<IActionResult> Subir(string Carpeta, IFormFile archivo)
         {
             var RespuestaApi = new ResponseAPI<string>();
+            // Un anunciante solo sube fotos de sus propiedades
+            if (User.IsInRole(Permisos.RolAnunciante) && Carpeta != "propiedades")
+                return this.Prohibido("Solo puede subir fotos de propiedades");
             try
             {
                 RespuestaApi.Valor = await Imagenes.Guardar(archivo, Carpeta);

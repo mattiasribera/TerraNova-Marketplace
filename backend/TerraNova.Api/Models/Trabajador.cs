@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace TerraNova.Api.Models;
@@ -28,6 +28,14 @@ public partial class Trabajador
     public DateOnly? FechaNacimiento { get; set; }
 
     public bool Activo { get; set; }
+
+    // Marketplace: datos de los anunciantes (Cargo = "Anunciante")
+    public string? Nit { get; set; }
+    public bool Verificado { get; set; }
+    public DateTime? FechaVerificacion { get; set; }
+    public string? ObservacionVerificacion { get; set; }
+
+    public virtual ICollection<Suscripcion> Suscripciones { get; set; } = new List<Suscripcion>();
 
     public virtual ICollection<Propiedad> Propiedades { get; set; } = new List<Propiedad>();
 

@@ -9,10 +9,40 @@ public partial class TerraNovaDbContext
 
     public virtual DbSet<Consulta> Consultas { get; set; }
 
+    public virtual DbSet<Suscripcion> Suscripciones { get; set; }
+
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Propiedad>(entity =>
-            entity.Property(e => e.Destacada).HasDefaultValue(false));
+        {
+            entity.Property(e => e.Destacada).HasDefaultValue(false);
+            entity.Property(e => e.FolioReal).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<Trabajador>(entity =>
+        {
+            entity.Property(e => e.Nit).HasMaxLength(20);
+            entity.Property(e => e.FechaVerificacion).HasColumnType("datetime");
+            entity.Property(e => e.ObservacionVerificacion).HasMaxLength(300);
+        });
+
+        modelBuilder.Entity<Suscripcion>(entity =>
+        {
+            entity.ToTable("Suscripciones");
+            entity.Property(e => e.Estado).HasMaxLength(20);
+            entity.Property(e => e.MontoBs).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.MetodoPago).HasMaxLength(20);
+            entity.Property(e => e.ReferenciaPago).HasMaxLength(100);
+            entity.Property(e => e.NumeroFactura).HasMaxLength(50);
+            entity.Property(e => e.Observacion).HasMaxLength(300);
+            entity.Property(e => e.FechaSolicitud).HasColumnType("datetime");
+            entity.Property(e => e.FechaInicio).HasColumnType("datetime");
+            entity.Property(e => e.FechaFin).HasColumnType("datetime");
+            entity.HasOne(d => d.IdTrabajadorNavigation).WithMany(p => p.Suscripciones)
+                .HasForeignKey(d => d.IdTrabajador).HasConstraintName("FK_Suscripciones_Trabajadores");
+            entity.HasOne(d => d.IdPlanNavigation).WithMany()
+                .HasForeignKey(d => d.IdPlan).HasConstraintName("FK_Suscripciones_Planes");
+        });
 
         modelBuilder.Entity<Plan>(entity =>
         {

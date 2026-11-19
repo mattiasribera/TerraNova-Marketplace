@@ -21,6 +21,7 @@
   <!-- El script de la BD se copia junto a la API para crear la base automaticamente -->
   <ItemGroup>
     <None Include="..\BaseDatos\ScriptCompleto.sql" Link="BaseDatos\ScriptCompleto.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\BaseDatos\Actualizaciones.sql" Link="BaseDatos\Actualizaciones.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

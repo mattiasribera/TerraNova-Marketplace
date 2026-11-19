@@ -28,6 +28,7 @@ namespace TerraNova.Api.Services
                 if (Existe.ExecuteScalar() is not DBNull and not null)
                 {
                     Log.LogInformation("Base de datos '{Bd}' encontrada en {Servidor}.", NombreBd, Datos.DataSource);
+                    Actualizar(Conexion, NombreBd, Log);
                     return false;
                 }
             }
@@ -61,8 +62,31 @@ namespace TerraNova.Api.Services
                 throw;
             }
 
+            Actualizar(Conexion, NombreBd, Log);
             Log.LogWarning("Base de datos '{Bd}' creada con datos de prueba. Usuario: admin / Admin123!", NombreBd);
             return true;
         }
+
+        // Aplica BaseDatos/Actualizaciones.sql (idempotente) para que las bases ya creadas
+        // reciban las columnas y tablas nuevas sin perder datos.
+        private static void Actualizar(SqlConnection Conexion, string NombreBd, ILogger Log)
+        {
+            var Ruta = Path.Combine(AppContext.BaseDirectory, "BaseDatos", "Actualizaciones.sql");
+            if (!File.Exists(Ruta)) return;
+
+            Conexion.ChangeDatabase(NombreBd);
+            foreach (var Lote in DividirLotes(File.ReadAllText(Ruta)))
+            {
+                using var Comando = new SqlCommand(Lote, Conexion) { CommandTimeout = 120 };
+                Comando.ExecuteNonQuery();
+            }
+            Conexion.ChangeDatabase("master");
+            Log.LogInformation("Actualizaciones de la base '{Bd}' aplicadas.", NombreBd);
+        }
+
+        // SQL Server no entiende "GO": se separa el script en lotes
+        private static IEnumerable<string> DividirLotes(string Script) =>
+            Regex.Split(Script, @"^\s*GO\s*;?\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase)
+                .Where(L => !string.IsNullOrWhiteSpace(L));
     }
 }

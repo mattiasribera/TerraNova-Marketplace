@@ -41,6 +41,7 @@ builder.Services.AddDbContext<TerraNovaDbContext>(opciones =>
 
 builder.Services.AddTransient<ServicioEmail>();
 builder.Services.AddSingleton<ServicioImagenes>();
+builder.Services.AddScoped<ServicioPlanes>();
 
 // ===== Seguridad: autenticacion con token JWT =====
 builder.Services.AddSingleton<ServicioToken>();

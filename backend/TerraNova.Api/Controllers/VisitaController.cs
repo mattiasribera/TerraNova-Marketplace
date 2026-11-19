@@ -9,7 +9,7 @@ namespace TerraNova.Api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize]
+    [Authorize(Roles = Permisos.RolesInternos)]
     public class VisitaController : ControllerBase
     {
         private readonly TerraNovaDbContext Contexto;

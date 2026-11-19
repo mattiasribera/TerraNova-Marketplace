@@ -13,9 +13,18 @@ namespace TerraNova.Api.Services
     //  Visitas      todo    ve, crea, edita y elimina solo las suyas
     //  Trabajadores todo    ve la lista; edita solo su perfil (sin comision, cargo ni estado)
     //  Usuarios     todo    sin acceso
+    //
+    //  Anunciante (marketplace): solo sus anuncios, sus consultas, su perfil y su plan.
+    //  No accede a clientes, ventas, visitas, trabajadores ni usuarios internos.
     public static class Permisos
     {
         public const string RolAdmin = "Admin";
+        public const string RolAgente = "Agente";
+        public const string RolAnunciante = "Anunciante";
+        // Para [Authorize(Roles = ...)] en los controladores de la gestion interna
+        public const string RolesInternos = RolAdmin + "," + RolAgente;
+        // Cargo del Trabajador que representa a un anunciante del marketplace
+        public const string CargoAnunciante = "Anunciante";
 
         public static bool EsAdmin(this ClaimsPrincipal Usuario) => Usuario.IsInRole(RolAdmin);
 
