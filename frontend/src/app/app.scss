@@ -20,7 +20,8 @@ nav a.btn { color: #fff; }
 .footer nav a { color: #c9d6cf; font-weight: 400; }
 .copy { margin-top: 16px; opacity: 0.7; }
 
-@media (max-width: 520px) {
-  nav { gap: 12px; }
-  .logo { font-size: 19px; }
+@media (max-width: 600px) {
+  .bar { flex-wrap: wrap; height: auto; padding-top: 10px; padding-bottom: 10px; row-gap: 8px; }
+  .bar nav { width: 100%; justify-content: space-between; gap: 8px; font-size: 15px; }
+  .logo { font-size: 20px; }
 }

@@ -4,7 +4,12 @@
     <nav>
       <a routerLink="/propiedades" [queryParams]="{ operacion: 'Venta' }" routerLinkActive="active">Comprar</a>
       <a routerLink="/propiedades" [queryParams]="{ operacion: 'Alquiler' }">Alquilar</a>
-      <a routerLink="/planes" routerLinkActive="active" class="btn small">Publicar</a>
+      @if (ready() && auth.isLoggedIn()) {
+        <a routerLink="/panel" routerLinkActive="active">Mi panel</a>
+      } @else {
+        <a routerLink="/ingresar" routerLinkActive="active">Ingresar</a>
+      }
+      <a routerLink="/registro" class="btn small">Publicar</a>
     </nav>
   </div>
 </header>

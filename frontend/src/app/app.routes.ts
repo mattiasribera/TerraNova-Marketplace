@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { roleGuard } from './core/auth.guard';
 
 export const routes: Routes = [
   {
@@ -34,6 +35,64 @@ export const routes: Routes = [
     path: 'legal/impuestos',
     title: 'Guía de impuestos y trámites | TerraNova',
     loadComponent: () => import('./features/legal/legal-pages').then((m) => m.TaxesPage),
+  },
+  {
+    path: 'ingresar',
+    title: 'Ingresar | TerraNova',
+    loadComponent: () => import('./features/auth/auth-pages').then((m) => m.LoginPage),
+  },
+  {
+    path: 'registro',
+    title: 'Crear cuenta | TerraNova',
+    loadComponent: () => import('./features/auth/auth-pages').then((m) => m.RegisterPage),
+  },
+  {
+    path: 'panel',
+    title: 'Mi panel | TerraNova',
+    canActivate: [roleGuard()],
+    loadComponent: () => import('./features/panel/panel-layout').then((m) => m.PanelLayout),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canActivate: [roleGuard('Anunciante')],
+        loadComponent: () => import('./features/panel/dashboard.page').then((m) => m.DashboardPage),
+      },
+      {
+        path: 'propiedades',
+        canActivate: [roleGuard('Anunciante')],
+        loadComponent: () => import('./features/panel/listings.page').then((m) => m.ListingsPage),
+      },
+      {
+        path: 'propiedades/nueva',
+        canActivate: [roleGuard('Anunciante')],
+        loadComponent: () => import('./features/panel/listing-form.page').then((m) => m.ListingFormPage),
+      },
+      {
+        path: 'propiedades/:id',
+        canActivate: [roleGuard('Anunciante')],
+        loadComponent: () => import('./features/panel/listing-form.page').then((m) => m.ListingFormPage),
+      },
+      {
+        path: 'consultas',
+        loadComponent: () => import('./features/panel/inquiries.page').then((m) => m.InquiriesPage),
+      },
+      {
+        path: 'plan',
+        canActivate: [roleGuard('Anunciante')],
+        loadComponent: () => import('./features/panel/plan.page').then((m) => m.PlanPage),
+      },
+      {
+        path: 'admin/verificaciones',
+        canActivate: [roleGuard('Admin')],
+        loadComponent: () => import('./features/panel/admin-pages').then((m) => m.VerificationsPage),
+      },
+      {
+        path: 'admin/pagos',
+        canActivate: [roleGuard('Admin')],
+        loadComponent: () => import('./features/panel/admin-pages').then((m) => m.PaymentsPage),
+      },
+    ],
   },
   { path: '**', redirectTo: '' },
 ];

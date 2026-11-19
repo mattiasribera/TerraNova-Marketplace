@@ -11,8 +11,8 @@ Rama: main (local). Entrega: commits por unidad, sin coautor. Tests: dotnet buil
 
 ## Tasks
 - [x] T1 (S1,S3,S4,S5,S6) inline - API: tablas, registro, perfil, mis propiedades, suscripciones, verificacion, roles internos
-- [ ] T2 (S2,S3,S4) inline - Angular: auth (token, interceptor, guard), registro/login, panel anunciante, panel admin
-- [ ] T3 docs y commits
+- [x] T2 (S2,S3,S4) inline - Angular: auth (token, interceptor, guard), registro/login, panel anunciante, panel admin
+- [x] T3 docs y commits
 
 Risk: item 2 (auth, permisos y roles nuevos) - verificar con pruebas de acceso cruzado.
 
@@ -20,3 +20,5 @@ Risk: item 2 (auth, permisos y roles nuevos) - verificar con pruebas de acceso c
 - L1 (2026-11-19) "si haz la fase 2" (respuesta a: "Fase 2: 1. Cuentas para propietarios particulares. 2. Panel web para que los anunciantes publiquen y respondan las consultas. 3. Cobro de planes con factura. 4. Verificación de identidad y del NIT.")
 - L2 La creacion del repo en GitHub fue bloqueada por el clasificador de permisos; queda pendiente de confirmacion explicita del usuario.
 - L3 T1 verificado: 34/34 pruebas (scratchpad/prueba_fase2.py) contra la API real: registro, 403 en gestion interna para Anunciante, limites del plan, visibilidad solo verificados, pago pendiente->aprobado con factura, aislamiento entre anunciantes, consultas solo del dueño.
+- L4 T2 verificado con navegador real (tests/panel_e2e.mjs, 15/15): sin sesion -> login, registro -> panel, cuenta en revision, mapa marca ubicacion, alta de anuncio, limite del plan, admin verificaciones, sin desborde en movil, sin errores de consola.
+- L5 Bugs encontrados y corregidos: Leaflet CJS en import dinamico (L.map no era funcion, afectaba tambien la ficha publica de fase 1); bucle de redireccion del guard para Admin; desborde horizontal en movil (header y grid sin minmax).

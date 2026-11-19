@@ -1,4 +1,5 @@
 import { afterNextRender, Component, ElementRef, input, OnDestroy, viewChild } from '@angular/core';
+import { loadLeaflet, OSM_ATTRIBUTION, OSM_TILES } from '../../shared/leaflet';
 import type { Map as LeafletMap } from 'leaflet';
 
 /**
@@ -20,12 +21,12 @@ export class PropertyMap implements OnDestroy {
 
   constructor() {
     afterNextRender(async () => {
-      const L = await import('leaflet');
+      const L = await loadLeaflet();
       const position: [number, number] = [this.latitude(), this.longitude()];
       this.map = L.map(this.host().nativeElement, { scrollWheelZoom: false }).setView(position, 15);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      L.tileLayer(OSM_TILES, {
         maxZoom: 19,
-        attribution: '&copy; colaboradores de OpenStreetMap',
+        attribution: OSM_ATTRIBUTION,
       }).addTo(this.map);
       // Circle marker avoids Leaflet's default icon images (which need extra asset config)
       L.circleMarker(position, { radius: 10, color: '#1f5f3f', fillColor: '#2d7a52', fillOpacity: 0.9 })

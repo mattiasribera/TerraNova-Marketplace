@@ -30,8 +30,16 @@
 - Venta: IT a cargo del vendedor en la primera transferencia; IMT municipal en las siguientes; inscripción en Derechos Reales.
   https://www.congestbolivia.com/pub_det2.php?pageNum_publika=5&totalRows_publika=43&recordID=26
 
-## Pendiente (fase 2)
+## Implementado en la fase 2
 
-- Verificación de identidad y titularidad del anunciante (CI, folio real) y NIT para cuentas profesionales.
-- Cobro real de planes con factura electrónica.
+- Registro con declaración de ser dueño o estar autorizado y aceptación de términos y privacidad.
+- Verificación manual de identidad/NIT por el admin antes de publicar (no se guardan imágenes del CI).
+- Folio real declarado por propiedad (opcional).
+- Cobro de planes por QR/transferencia con aprobación manual y registro del número de factura.
+
+## Pendiente
+
+- Emitir las facturas en el SIN (facturación electrónica en línea) con el NIT de la empresa.
+- Pasarela de pago automática (requiere contrato con un proveedor).
+- Vencimiento de planes: hoy los límites se controlan al publicar; falta retirar destacadas al vencer.
 - Revisión final de términos y privacidad por un abogado.

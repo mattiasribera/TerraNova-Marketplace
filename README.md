@@ -56,12 +56,52 @@ Requiere Node 22.12 o superior.
 Con login: `GET /api/Consulta/Lista` y `PUT /api/Consulta/CambiarEstado/{id}?estado=Atendida`
 (el admin ve todas; cada agente solo las de sus propiedades).
 
+## Panel web (fase 2)
+
+- `/registro`: cuenta de **anunciante** (dueño particular o agente independiente). Queda **sin verificar**:
+  sus avisos no son públicos hasta que el admin lo verifica.
+- `/panel`: resumen (verificación, plan, cupos), mis propiedades (alta/edición con foto y mapa, retirar),
+  consultas recibidas (WhatsApp, marcar atendida) y mi plan (informar pago).
+- `/panel/admin/verificaciones` y `/panel/admin/pagos`: el admin verifica identidad/NIT y aprueba pagos
+  registrando el **número de factura** (el plan queda activo 30 días).
+
+Planes: sin suscripción activa rige el plan gratuito (1 publicación, 0 destacadas). Los datos de pago que ve
+el anunciante se configuran en `Pagos:Instrucciones` (appsettings).
+
+| Método | Ruta | Rol |
+|---|---|---|
+| POST | `/api/Cuenta/Registro` | anónimo (máx. 5 por hora por IP) |
+| GET/PUT | `/api/Cuenta/Perfil` | Anunciante |
+| GET | `/api/Anuncio/Mios` · POST `Guardar` · PUT `Modificar/{id}` · PUT `Retirar/{id}` | Anunciante |
+| GET | `/api/Suscripcion/Instrucciones` · `Mias` · POST `Solicitar` | Anunciante |
+| GET | `/api/Suscripcion/Lista` · PUT `Aprobar/{id}` · PUT `Rechazar/{id}` | Admin |
+| GET | `/api/Verificacion/Pendientes` · PUT `Aprobar/{id}` · PUT `Observar/{id}` | Admin |
+
+La gestión interna heredada (clientes, ventas, visitas, trabajadores, propiedades) queda solo para `Admin` y `Agente`.
+
+Cambios de base de datos: `BaseDatos/Actualizaciones.sql` (idempotente) se aplica en **cada** inicio de la API,
+así una base ya creada recibe las tablas y columnas nuevas sin perder datos.
+
+## Pruebas
+
+Con la API (5160) y el sitio (4200) corriendo:
+
+```bash
+python tests/api_fase2.py     # 34 casos contra la API real (permisos, límites, pagos, verificación)
+node tests/panel_e2e.mjs .     # navegador real (Edge headless): registro, panel, mapa, admin, móvil
+```
+
+Crean datos de prueba en la base local. El registro está limitado a 5 por hora por IP: si dan 429, reiniciar la API.
+
 ## Seguridad
 
 - CORS solo para el sitio propio (`Frontend:Origenes` en appsettings).
 - Límite de envíos en el formulario público (HTTP 429).
 - SSR solo responde a los hosts permitidos (`ALLOWED_HOSTS`, protección SSRF).
 - Las respuestas públicas no incluyen CI, comisión ni email de los agentes.
+- Un anunciante solo ve y edita lo suyo (filtrado por el trabajador del token); la gestión interna devuelve 403.
+- Las fotos de los anuncios solo pueden ser rutas subidas por la API (`imagenes/propiedades/<guid>`).
+- El redirect después del login solo acepta rutas internas (sin open redirect).
 - `appsettings.Local.json` (secretos) no se sube a git.
 
 ## Producción
