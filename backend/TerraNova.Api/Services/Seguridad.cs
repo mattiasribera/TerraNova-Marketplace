@@ -1,0 +1,32 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace TerraNova.Api.Services
+{
+    // Configuracion de seguridad del sitio publico: CORS y limite de envios
+    public static class Seguridad
+    {
+        public const string PoliticaCors = "SitioWeb";
+        public const string PoliticaConsultas = "Consultas";
+
+        public static IServiceCollection AgregarSeguridadPublica(this IServiceCollection Servicios, IConfiguration Configuracion)
+        {
+            // Solo el frontend propio puede llamar a la API desde el navegador.
+            // En produccion se configura "Frontend:Origenes" con el dominio real.
+            var Origenes = Configuracion.GetSection("Frontend:Origenes").Get<string[]>() ?? ["http://localhost:4200"];
+            Servicios.AddCors(Opciones => Opciones.AddPolicy(PoliticaCors, Politica =>
+                Politica.WithOrigins(Origenes).AllowAnyHeader().AllowAnyMethod()));
+
+            // Maximo 5 consultas cada 10 minutos por IP (anti-spam del formulario publico)
+            Servicios.AddRateLimiter(Opciones =>
+            {
+                Opciones.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                Opciones.AddPolicy(PoliticaConsultas, Contexto =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        Contexto.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+                        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) }));
+            });
+            return Servicios;
+        }
+    }
+}

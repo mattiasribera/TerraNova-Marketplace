@@ -1,0 +1,24 @@
+# ===== .NET =====
+bin/
+obj/
+*.user
+.vs/
+.idea/
+
+# Secrets per machine (connection string, JWT key, SMTP)
+appsettings.Local.json
+
+# Uploaded images (each machine has its own, like its database)
+backend/TerraNova.Api/wwwroot/imagenes/**
+!backend/TerraNova.Api/wwwroot/imagenes/.gitkeep
+
+# ===== Angular =====
+node_modules/
+dist/
+.angular/
+frontend/.vscode/
+
+# ===== Misc =====
+.env
+Thumbs.db
+*.log
