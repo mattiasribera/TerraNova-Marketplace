@@ -38,6 +38,8 @@ public partial class Trabajador
 
     public virtual ICollection<Suscripcion> Suscripciones { get; set; } = new List<Suscripcion>();
 
+    public virtual ICollection<Documento> Documentos { get; set; } = new List<Documento>();
+
     public virtual ICollection<Propiedad> Propiedades { get; set; } = new List<Propiedad>();
 
     public virtual ICollection<Usuario> Usuarios { get; set; } = new List<Usuario>();

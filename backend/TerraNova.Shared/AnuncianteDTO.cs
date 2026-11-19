@@ -165,6 +165,8 @@ namespace TerraNova.Shared
         public DateOnly FechaRegistro { get; set; }
         public int Propiedades { get; set; }
         public string? ObservacionVerificacion { get; set; }
+        public int PasosCumplidos { get; set; }
+        public int PasosObligatorios { get; set; }
     }
 
     // ===== Fase 3: documentos y administracion =====
@@ -172,7 +174,8 @@ namespace TerraNova.Shared
     public class DocumentoDTO
     {
         public int Id { get; set; }
-        public int IdPropiedad { get; set; }
+        // null = documento de la cuenta (CI)
+        public int? IdPropiedad { get; set; }
         public string TituloPropiedad { get; set; } = string.Empty;
         public int IdTrabajador { get; set; }
         public string Anunciante { get; set; } = string.Empty;
@@ -183,6 +186,8 @@ namespace TerraNova.Shared
         public string? Observacion { get; set; }
         public DateTime FechaSubida { get; set; }
         public DateTime? FechaRevision { get; set; }
+        public List<string> ChecksCumplidos { get; set; } = new();
+        public string? RevisadoPor { get; set; }
     }
 
     public class AdminResumenDTO
@@ -223,5 +228,74 @@ namespace TerraNova.Shared
         public List<AnuncioDTO> Propiedades { get; set; } = new();
         public List<DocumentoDTO> Documentos { get; set; } = new();
         public List<SuscripcionDTO> Suscripciones { get; set; } = new();
+    }
+
+    // ===== Fase 4: procedimiento de verificacion =====
+
+    public class PasoVerificacionDTO
+    {
+        public string Codigo { get; set; } = string.Empty;
+        public string Titulo { get; set; } = string.Empty;
+        public string Descripcion { get; set; } = string.Empty;
+        public bool Automatico { get; set; }
+        public bool Obligatorio { get; set; }
+        public string Estado { get; set; } = "Pendiente";
+        public string? Nota { get; set; }
+        public string? RevisadoPor { get; set; }
+        public DateTime? Fecha { get; set; }
+    }
+
+    public class EventoVerificacionDTO
+    {
+        public DateTime Fecha { get; set; }
+        public string Usuario { get; set; } = string.Empty;
+        public string Accion { get; set; } = string.Empty;
+        public string? Detalle { get; set; }
+    }
+
+    public class ChecklistItemDTO
+    {
+        public string Codigo { get; set; } = string.Empty;
+        public string Texto { get; set; } = string.Empty;
+    }
+
+    public class ProcedimientoVerificacionDTO
+    {
+        public int IdTrabajador { get; set; }
+        public string NombreCompleto { get; set; } = string.Empty;
+        public string Ci { get; set; } = string.Empty;
+        public string? Nit { get; set; }
+        public string Telefono { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public bool Verificado { get; set; }
+        public bool Activo { get; set; }
+        public string? ObservacionVerificacion { get; set; }
+        public List<PasoVerificacionDTO> Pasos { get; set; } = new();
+        public bool PuedeAprobar { get; set; }
+        public List<string> Faltantes { get; set; } = new();
+        public List<DocumentoDTO> DocumentosCuenta { get; set; } = new();
+        public List<EventoVerificacionDTO> Eventos { get; set; } = new();
+    }
+
+    public class MiVerificacionDTO
+    {
+        public bool Verificado { get; set; }
+        public string? ObservacionVerificacion { get; set; }
+        public List<PasoVerificacionDTO> Pasos { get; set; } = new();
+        public List<DocumentoDTO> DocumentosCuenta { get; set; } = new();
+    }
+
+    public class CambioPasoDTO
+    {
+        [Required, RegularExpression("^(Cumplido|Observado|Pendiente)$", ErrorMessage = "Estado inválido")]
+        public string Estado { get; set; } = string.Empty;
+
+        [StringLength(500)]
+        public string? Nota { get; set; }
+    }
+
+    public class AprobarDocumentoDTO
+    {
+        public List<string> Checks { get; set; } = new();
     }
 }

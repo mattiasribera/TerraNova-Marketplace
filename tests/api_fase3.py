@@ -1,6 +1,8 @@
 """Fase 3 contra la API real: documentos privados con marca de agua y panel admin.
 Uso: python tests/api_fase3.py [carpeta_para_guardar_la_copia_con_marca]"""
-import json, struct, sys, time, uuid, zlib, urllib.request, urllib.error
+import json, os, struct, sys, time, uuid, zlib, urllib.request, urllib.error
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from verificacion_helper import aprobar_documento, verificar_completo
 
 B = "http://localhost:5160/api"
 fallos = 0
@@ -113,7 +115,9 @@ chequear("admin ve el documento pendiente", any(d["id"] == idDoc for d in r["val
 s, r = req("PUT", f"/Documento/Rechazar/{idDoc}", {"motivo": ""}, tAdmin)
 chequear("rechazar sin motivo 400", s == 400, (s, r))
 s, r = req("PUT", f"/Documento/Aprobar/{idDoc}", token=tAdmin)
-chequear("admin aprueba folio real", s == 200, r)
+chequear("aprobar sin checklist 400", s == 400, (s, r))
+s, r = aprobar_documento(idDoc, "FolioReal", tAdmin)
+chequear("admin aprueba folio real con checklist", s == 200, r)
 s, r = req("DELETE", f"/Documento/{idDoc}", token=tA)
 chequear("anunciante no borra documento aprobado 400", s == 400, (s, r))
 _, r = req("GET", "/Anuncio/Mios", token=tA)
@@ -127,8 +131,9 @@ chequear("anunciante no ve resumen admin 403", s == 403, s)
 s, r = req("GET", f"/Admin/Anunciantes?buscar=docA{suf}", token=tAdmin)
 chequear("buscar anunciante por email", s == 200 and len(r["valor"]) == 1 and r["valor"][0]["idTrabajador"] == idA, r)
 s, r = req("GET", f"/Admin/Anunciantes/{idA}", token=tAdmin)
-chequear("ficha con propiedades y documentos", s == 200 and len(r["valor"]["propiedades"]) == 1 and len(r["valor"]["documentos"]) == 1, r)
-req("PUT", f"/Verificacion/Aprobar/{idA}", token=tAdmin)
+chequear("ficha con propiedades y documentos", s == 200 and len(r["valor"]["propiedades"]) == 1 and len(r["valor"]["documentos"]) >= 1, r)
+s, r = verificar_completo(tA, idA, idProp, tAdmin)
+chequear("procedimiento completo", s == 200, r)
 s, r = req("GET", f"/Publico/Propiedades/{idProp}")
 chequear("publico ve 'papeles verificados'", s == 200 and r["valor"]["documentacionVerificada"] is True, r)
 

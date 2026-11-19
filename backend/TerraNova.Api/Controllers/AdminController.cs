@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -14,8 +15,15 @@ namespace TerraNova.Api.Controllers;
 public class AdminController : ControllerBase
 {
     private readonly TerraNovaDbContext Contexto;
+    private readonly ServicioVerificacion Verificacion;
 
-    public AdminController(TerraNovaDbContext contexto) => Contexto = contexto;
+    public AdminController(TerraNovaDbContext contexto, ServicioVerificacion verificacion)
+    {
+        Contexto = contexto;
+        Verificacion = verificacion;
+    }
+
+    private string Usuario => User.FindFirstValue(ClaimTypes.Name) ?? "admin";
 
     private IQueryable<Trabajador> Anunciantes => Contexto.Trabajadores.Where(t => t.Cargo == Permisos.CargoAnunciante);
 
@@ -96,7 +104,7 @@ public class AdminController : ControllerBase
             ObservacionVerificacion = Extra.ObservacionVerificacion,
             MotivoSuspension = Extra.MotivoSuspension,
             Propiedades = await AnuncioController.Proyectar(Contexto.Propiedades.Where(p => p.IdTrabajador == id)).ToListAsync(),
-            Documentos = await DocumentoController.Proyectar(Contexto.Documentos.Where(d => d.IdPropiedadNavigation.IdTrabajador == id)).ToListAsync(),
+            Documentos = await DocumentoController.Proyectar(Contexto.Documentos.Where(d => d.IdTrabajador == id)).ToListAsync(),
             Suscripciones = await SuscripcionController.Proyectar(Contexto.Suscripciones.Where(s => s.IdTrabajador == id)).ToListAsync()
         };
         return Ok(new ResponseAPI<AnuncianteDetalleDTO> { EsCorrecto = true, Valor = Detalle });
@@ -121,6 +129,7 @@ public class AdminController : ControllerBase
         T.Activo = Activo;
         T.MotivoSuspension = Motivo;
         foreach (var U in await Contexto.Usuarios.Where(u => u.IdTrabajador == Id).ToListAsync()) U.Activo = Activo;
+        Verificacion.Registrar(Id, Usuario, Activo ? "Cuenta reactivada" : "Cuenta suspendida", Motivo);
         await Contexto.SaveChangesAsync();
         return Ok(new ResponseAPI<int> { EsCorrecto = true, Valor = Id, Mensaje = Activo ? "Cuenta reactivada" : "Cuenta suspendida: sus avisos dejaron de mostrarse" });
     }
@@ -135,6 +144,7 @@ public class AdminController : ControllerBase
         P.Estado = "Retirada";
         P.Destacada = false;
         P.MotivoRetiro = Datos.Motivo.Trim();
+        Verificacion.Registrar(P.IdTrabajador, Usuario, "Aviso retirado por el administrador", $"{P.Titulo}: {P.MotivoRetiro}");
         await Contexto.SaveChangesAsync();
         return Ok(new ResponseAPI<int> { EsCorrecto = true, Valor = id, Mensaje = "Aviso retirado" });
     }
@@ -163,7 +173,7 @@ public class AdminController : ControllerBase
                 .Select(s => s.FechaFin)
                 .FirstOrDefault(),
             PropiedadesActivas = t.Propiedades.Count(p => ServicioPlanes.EstadosActivos.Contains(p.Estado)),
-            DocumentosPendientes = t.Propiedades.SelectMany(p => p.Documentos).Count(d => d.Estado == Documento.Pendiente),
+            DocumentosPendientes = t.Documentos.Count(d => d.Estado == Documento.Pendiente),
             FechaRegistro = t.FechaContratacion
         });
     }

@@ -45,6 +45,7 @@ builder.Services.AddTransient<ServicioEmail>();
 builder.Services.AddSingleton<ServicioImagenes>();
 builder.Services.AddScoped<ServicioPlanes>();
 builder.Services.AddSingleton<ServicioDocumentos>();
+builder.Services.AddScoped<ServicioVerificacion>();
 
 // ===== Seguridad: autenticacion con token JWT =====
 builder.Services.AddSingleton<ServicioToken>();

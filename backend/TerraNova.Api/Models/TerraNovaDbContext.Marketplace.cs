@@ -13,6 +13,10 @@ public partial class TerraNovaDbContext
 
     public virtual DbSet<Documento> Documentos { get; set; }
 
+    public virtual DbSet<VerificacionPaso> VerificacionPasos { get; set; }
+
+    public virtual DbSet<VerificacionEvento> VerificacionEventos { get; set; }
+
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Propiedad>(entity =>
@@ -40,10 +44,36 @@ public partial class TerraNovaDbContext
             entity.Property(e => e.Observacion).HasMaxLength(300);
             entity.Property(e => e.FechaSubida).HasColumnType("datetime");
             entity.Property(e => e.FechaRevision).HasColumnType("datetime");
+            entity.Property(e => e.ChecksCumplidos).HasMaxLength(500);
+            entity.Property(e => e.RevisadoPor).HasMaxLength(50);
             entity.HasOne(d => d.IdPropiedadNavigation).WithMany(p => p.Documentos)
                 .HasForeignKey(d => d.IdPropiedad)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("FK_Documentos_Propiedades");
+            entity.HasOne(d => d.IdTrabajadorNavigation).WithMany(t => t.Documentos)
+                .HasForeignKey(d => d.IdTrabajador)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Documentos_Trabajadores");
+        });
+
+        modelBuilder.Entity<VerificacionPaso>(entity =>
+        {
+            entity.ToTable("VerificacionPasos");
+            entity.HasKey(e => new { e.IdTrabajador, e.Codigo });
+            entity.Property(e => e.Codigo).HasMaxLength(20);
+            entity.Property(e => e.Estado).HasMaxLength(20);
+            entity.Property(e => e.Nota).HasMaxLength(500);
+            entity.Property(e => e.RevisadoPor).HasMaxLength(50);
+            entity.Property(e => e.Fecha).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<VerificacionEvento>(entity =>
+        {
+            entity.ToTable("VerificacionEventos");
+            entity.Property(e => e.Accion).HasMaxLength(60);
+            entity.Property(e => e.Detalle).HasMaxLength(500);
+            entity.Property(e => e.Usuario).HasMaxLength(50);
+            entity.Property(e => e.Fecha).HasColumnType("datetime");
         });
 
         modelBuilder.Entity<Suscripcion>(entity =>

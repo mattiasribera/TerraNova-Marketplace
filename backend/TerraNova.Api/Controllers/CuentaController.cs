@@ -17,9 +17,11 @@ public class CuentaController : ControllerBase
     private readonly TerraNovaDbContext Contexto;
     private readonly ServicioPlanes Planes;
     private readonly ServicioToken Tokens;
+    private readonly ServicioVerificacion Verificacion;
 
-    public CuentaController(TerraNovaDbContext contexto, ServicioPlanes planes, ServicioToken tokens)
+    public CuentaController(TerraNovaDbContext contexto, ServicioPlanes planes, ServicioToken tokens, ServicioVerificacion verificacion)
     {
+        Verificacion = verificacion;
         Contexto = contexto;
         Planes = planes;
         Tokens = tokens;
@@ -69,6 +71,8 @@ public class CuentaController : ControllerBase
         };
         Contexto.Usuarios.Add(Usuario);
         await Contexto.SaveChangesAsync();
+        Verificacion.Registrar(Anunciante.Id, Usuario.NombreUsuario, "Cuenta creada", "Registro público con aceptación de términos");
+        await Contexto.SaveChangesAsync();
 
         return Ok(new ResponseAPI<UsuarioDTO>
         {
@@ -114,6 +118,31 @@ public class CuentaController : ControllerBase
         return Ok(new ResponseAPI<PerfilAnuncianteDTO> { EsCorrecto = true, Valor = Perfil });
     }
 
+    // Estado del procedimiento de verificacion visto por el propio anunciante.
+    // Las notas internas solo se muestran si el paso esta Observado (para que sepa que corregir).
+    [HttpGet("Verificacion")]
+    public async Task<IActionResult> MiVerificacion()
+    {
+        var Id = User.IdTrabajador();
+        var T = await Contexto.Trabajadores.AsNoTracking().FirstOrDefaultAsync(t => t.Id == Id);
+        if (T is null) return NotFound(Fallo("Cuenta no encontrada"));
+
+        var Pasos = await Verificacion.CalcularPasos(T);
+        foreach (var Paso in Pasos)
+        {
+            Paso.RevisadoPor = null;
+            if (Paso.Estado != ServicioVerificacion.Observado) Paso.Nota = null;
+        }
+        var Dto = new MiVerificacionDTO
+        {
+            Verificado = T.Verificado,
+            ObservacionVerificacion = T.ObservacionVerificacion,
+            Pasos = Pasos,
+            DocumentosCuenta = await DocumentoController.Proyectar(Contexto.Documentos.Where(d => d.IdTrabajador == T.Id && d.IdPropiedad == null)).ToListAsync()
+        };
+        return Ok(new ResponseAPI<MiVerificacionDTO> { EsCorrecto = true, Valor = Dto });
+    }
+
     [HttpPut("Perfil")]
     public async Task<IActionResult> ModificarPerfil([FromBody] ModificarPerfilDTO Datos)
     {
@@ -130,8 +159,11 @@ public class CuentaController : ControllerBase
         {
             T.Verificado = false;
             T.FechaVerificacion = null;
+            Verificacion.Registrar(T.Id, T.Email, "NIT modificado", "La cuenta vuelve a revisión");
             Mensaje = "Datos actualizados. Como cambió el NIT, la cuenta vuelve a revisión.";
         }
+        if (NuevoNit != T.Nit)
+            Contexto.VerificacionPasos.RemoveRange(Contexto.VerificacionPasos.Where(p => p.IdTrabajador == T.Id && p.Codigo == ServicioVerificacion.Nit));
         T.Telefono = Datos.Telefono.Trim();
         T.Nit = NuevoNit;
         await Contexto.SaveChangesAsync();

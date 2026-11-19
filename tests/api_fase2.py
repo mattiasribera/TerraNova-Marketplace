@@ -1,4 +1,6 @@
-import json, time, urllib.request, urllib.error
+import json, os, sys, time, urllib.request, urllib.error
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from verificacion_helper import verificar_completo
 
 B = "http://localhost:5160/api"
 fallos = 0
@@ -36,6 +38,7 @@ anuncio = {"titulo": "Casa de prueba en Norte", "tipo": "Casa", "tipoOperacion":
 s, r = req("POST", "/Cuenta/Registro", registro("A"))
 chequear("registro A", s == 200 and r["valor"]["token"], r)
 tA = r["valor"]["token"]
+idTrabA = r["valor"]["idTrabajador"]
 s, r = req("POST", "/Cuenta/Registro", registro("A"))
 chequear("registro duplicado 409", s == 409, (s, r))
 s, r = req("POST", "/Cuenta/Registro", {**registro("Z"), "aceptaTerminos": False})
@@ -70,7 +73,9 @@ s, r = req("GET", "/Verificacion/Pendientes", token=tAdmin)
 pend = [p for p in r["valor"] if p["email"] == f"anaA{sufijo}@mail.com".lower()]
 chequear("admin ve pendiente", len(pend) == 1, r)
 s, r = req("PUT", f"/Verificacion/Aprobar/{pend[0]['idTrabajador']}", token=tAdmin)
-chequear("admin aprueba", s == 200, r)
+chequear("aprobar sin procedimiento 400", s == 400, (s, r))
+s, r = verificar_completo(tA, idTrabA, idA, tAdmin)
+chequear("admin aprueba tras el procedimiento", s == 200, r)
 s, _ = req("GET", f"/Publico/Propiedades/{idA}")
 chequear("verificado ya es publico 200", s == 200, s)
 

@@ -8,7 +8,8 @@ using TerraNova.Shared;
 
 namespace TerraNova.Api.Controllers;
 
-// Documentos PRIVADOS de cada propiedad: solo los ven su anunciante y el Admin, y siempre con marca de agua.
+// Documentos PRIVADOS (de una propiedad o de la cuenta: CI). Solo los ven su dueño y el Admin,
+// siempre con marca de agua. Aprobar exige confirmar el checklist del tipo de documento.
 [Route("api/[controller]")]
 [ApiController]
 [Authorize(Roles = Permisos.RolAnunciante + "," + Permisos.RolAdmin)]
@@ -16,21 +17,29 @@ public class DocumentoController : ControllerBase
 {
     private readonly TerraNovaDbContext Contexto;
     private readonly ServicioDocumentos Documentos;
+    private readonly ServicioVerificacion Verificacion;
 
-    public DocumentoController(TerraNovaDbContext contexto, ServicioDocumentos documentos)
+    public DocumentoController(TerraNovaDbContext contexto, ServicioDocumentos documentos, ServicioVerificacion verificacion)
     {
         Contexto = contexto;
         Documentos = documentos;
+        Verificacion = verificacion;
     }
 
-    // true si el usuario es Admin o el dueño de la propiedad
-    private bool PuedeVer(int IdTrabajadorDueno) => User.EsAdmin() || User.IdTrabajador() == IdTrabajadorDueno;
+    private string Usuario => User.FindFirstValue(ClaimTypes.Name) ?? "usuario";
+
+    // true si es Admin o el dueño del documento
+    private bool PuedeVer(int? IdTrabajadorDueno) => User.EsAdmin() || (IdTrabajadorDueno is not null && User.IdTrabajador() == IdTrabajadorDueno);
+
+    [HttpGet("Checklist")]
+    public IActionResult Checklist() =>
+        Ok(new ResponseAPI<Dictionary<string, ChecklistItemDTO[]>> { EsCorrecto = true, Valor = ServicioVerificacion.Checklists });
 
     [HttpGet("Propiedad/{idPropiedad:int}")]
     public async Task<IActionResult> DePropiedad(int idPropiedad)
     {
         var Dueno = await Contexto.Propiedades.Where(p => p.Id == idPropiedad).Select(p => (int?)p.IdTrabajador).FirstOrDefaultAsync();
-        if (Dueno is null || !PuedeVer(Dueno.Value)) return NotFound(Fallo("Propiedad no encontrada"));
+        if (Dueno is null || !PuedeVer(Dueno)) return NotFound(Fallo("Propiedad no encontrada"));
 
         var Lista = await Proyectar(Contexto.Documentos.Where(d => d.IdPropiedad == idPropiedad)).ToListAsync();
         return Ok(new ResponseAPI<List<DocumentoDTO>> { EsCorrecto = true, Valor = Lista });
@@ -43,34 +52,64 @@ public class DocumentoController : ControllerBase
     public async Task<IActionResult> Subir(int idPropiedad, string tipo, IFormFile? archivo)
     {
         if (!Documento.Tipos.Contains(tipo)) return BadRequest(Fallo("Tipo de documento inválido"));
-        if (archivo is null) return BadRequest(Fallo("Adjunte el archivo"));
-
         var Propiedad = await Contexto.Propiedades.FirstOrDefaultAsync(p => p.Id == idPropiedad && p.IdTrabajador == User.IdTrabajador());
         if (Propiedad is null) return NotFound(Fallo("Propiedad no encontrada"));
         if (await Contexto.Documentos.CountAsync(d => d.IdPropiedad == idPropiedad) >= ServicioDocumentos.MaximoPorPropiedad)
             return BadRequest(Fallo($"Máximo {ServicioDocumentos.MaximoPorPropiedad} documentos por propiedad"));
 
-        string Archivo;
+        return await Crear(archivo, tipo, idPropiedad);
+    }
+
+    // POST api/Documento/SubirCuenta?tipo=CiAnverso  Documentos de identidad del anunciante.
+    // Un CI nuevo reemplaza al anterior del mismo lado si todavia no fue aprobado.
+    [HttpPost("SubirCuenta")]
+    [Authorize(Roles = Permisos.RolAnunciante)]
+    [RequestSizeLimit(ServicioDocumentos.TamanoMaximo + 64 * 1024)]
+    public async Task<IActionResult> SubirCuenta(string tipo, IFormFile? archivo)
+    {
+        if (!Documento.TiposCuenta.Contains(tipo)) return BadRequest(Fallo("Tipo de documento inválido"));
+        var IdPropio = User.IdTrabajador();
+        var Anteriores = await Contexto.Documentos.Where(d => d.IdTrabajador == IdPropio && d.IdPropiedad == null && d.Tipo == tipo).ToListAsync();
+        if (Anteriores.Any(d => d.Estado == Documento.Aprobado))
+            return BadRequest(Fallo("Ese lado del CI ya fue aprobado. Si necesita cambiarlo, contacte al equipo."));
+
+        var Respuesta = await Crear(archivo, tipo, null);
+        if (Respuesta is OkObjectResult)
+        {
+            Contexto.Documentos.RemoveRange(Anteriores);
+            await Contexto.SaveChangesAsync();
+            foreach (var Anterior in Anteriores) Documentos.Eliminar(Anterior.Archivo);
+        }
+        return Respuesta;
+    }
+
+    private async Task<IActionResult> Crear(IFormFile? Archivo, string Tipo, int? IdPropiedad)
+    {
+        if (Archivo is null) return BadRequest(Fallo("Adjunte el archivo"));
+        string Guardado;
         try
         {
-            Archivo = await Documentos.Guardar(archivo);
+            Guardado = await Documentos.Guardar(Archivo);
         }
         catch (InvalidOperationException ex)
         {
             return BadRequest(Fallo(ex.Message));
         }
 
+        var Nombre = Path.GetFileName(Archivo.FileName);
         var Nuevo = new Documento
         {
-            IdPropiedad = idPropiedad,
-            Tipo = tipo,
-            Archivo = Archivo,
-            NombreOriginal = Path.GetFileName(archivo.FileName).Length > 200 ? Path.GetFileName(archivo.FileName)[..200] : Path.GetFileName(archivo.FileName),
-            TamanoBytes = archivo.Length,
+            IdPropiedad = IdPropiedad,
+            IdTrabajador = User.IdTrabajador(),
+            Tipo = Tipo,
+            Archivo = Guardado,
+            NombreOriginal = Nombre.Length > 200 ? Nombre[..200] : Nombre,
+            TamanoBytes = Archivo.Length,
             Estado = Documento.Pendiente,
             FechaSubida = DateTime.Now
         };
         Contexto.Documentos.Add(Nuevo);
+        Verificacion.Registrar(Nuevo.IdTrabajador!.Value, Usuario, "Documento subido", $"{Tipo}: {Nuevo.NombreOriginal}");
         await Contexto.SaveChangesAsync();
 
         var Dto = await Proyectar(Contexto.Documentos.Where(d => d.Id == Nuevo.Id)).FirstAsync();
@@ -80,12 +119,13 @@ public class DocumentoController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Eliminar(int id)
     {
-        var Doc = await Contexto.Documentos.Include(d => d.IdPropiedadNavigation).FirstOrDefaultAsync(d => d.Id == id);
-        if (Doc is null || !PuedeVer(Doc.IdPropiedadNavigation.IdTrabajador)) return NotFound(Fallo("Documento no encontrado"));
+        var Doc = await Contexto.Documentos.FirstOrDefaultAsync(d => d.Id == id);
+        if (Doc is null || !PuedeVer(Doc.IdTrabajador)) return NotFound(Fallo("Documento no encontrado"));
         if (!User.EsAdmin() && Doc.Estado == Documento.Aprobado)
             return BadRequest(Fallo("Un documento aprobado no se puede borrar. Pida la baja al administrador."));
 
         Contexto.Documentos.Remove(Doc);
+        if (Doc.IdTrabajador is int Dueno) Verificacion.Registrar(Dueno, Usuario, "Documento eliminado", $"{Doc.Tipo}: {Doc.NombreOriginal}");
         await Contexto.SaveChangesAsync();
         Documentos.Eliminar(Doc.Archivo);
         return Ok(new ResponseAPI<int> { EsCorrecto = true, Valor = id, Mensaje = "Documento eliminado" });
@@ -95,10 +135,10 @@ public class DocumentoController : ControllerBase
     [HttpGet("Ver/{id:int}")]
     public async Task<IActionResult> Ver(int id)
     {
-        var Doc = await Contexto.Documentos.Include(d => d.IdPropiedadNavigation).AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
-        if (Doc is null || !PuedeVer(Doc.IdPropiedadNavigation.IdTrabajador)) return NotFound(Fallo("Documento no encontrado"));
+        var Doc = await Contexto.Documentos.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+        if (Doc is null || !PuedeVer(Doc.IdTrabajador)) return NotFound(Fallo("Documento no encontrado"));
 
-        var Copia = Documentos.CopiaConMarca(Doc.Archivo, User.FindFirstValue(ClaimTypes.Name) ?? "usuario");
+        var Copia = Documentos.CopiaConMarca(Doc.Archivo, Usuario);
         if (Copia is null) return NotFound(Fallo("El archivo ya no está disponible"));
 
         Response.Headers.CacheControl = "no-store";
@@ -116,27 +156,45 @@ public class DocumentoController : ControllerBase
         return Ok(new ResponseAPI<List<DocumentoDTO>> { EsCorrecto = true, Valor = Lista });
     }
 
+    // Aprobar exige confirmar TODOS los items del checklist de su tipo
     [HttpPut("Aprobar/{id:int}")]
     [Authorize(Roles = Permisos.RolAdmin)]
-    public Task<IActionResult> Aprobar(int id) => Revisar(id, Documento.Aprobado, null);
+    public async Task<IActionResult> Aprobar(int id, [FromBody] AprobarDocumentoDTO? Datos)
+    {
+        var Doc = await Contexto.Documentos.FirstOrDefaultAsync(d => d.Id == id);
+        if (Doc is null) return NotFound(Fallo("Documento no encontrado"));
+
+        var Requeridos = ServicioVerificacion.Checklists.GetValueOrDefault(Doc.Tipo) ?? [];
+        var Confirmados = (Datos?.Checks ?? []).ToHashSet();
+        var Faltan = Requeridos.Where(c => !Confirmados.Contains(c.Codigo)).Select(c => c.Texto).ToList();
+        if (Faltan.Count > 0) return BadRequest(Fallo("Falta confirmar: " + string.Join("; ", Faltan)));
+
+        Doc.ChecksCumplidos = string.Join(",", Requeridos.Select(c => c.Codigo));
+        return await Revisar(Doc, Documento.Aprobado, null);
+    }
 
     [HttpPut("Rechazar/{id:int}")]
     [Authorize(Roles = Permisos.RolAdmin)]
     public async Task<IActionResult> Rechazar(int id, [FromBody] MotivoDTO Datos)
     {
         if (Validacion.PrimerError(Datos) is { } Error) return BadRequest(Fallo(Error));
-        return await Revisar(id, Documento.Rechazado, Datos.Motivo.Trim());
+        var Doc = await Contexto.Documentos.FirstOrDefaultAsync(d => d.Id == id);
+        if (Doc is null) return NotFound(Fallo("Documento no encontrado"));
+        Doc.ChecksCumplidos = null;
+        return await Revisar(Doc, Documento.Rechazado, Datos.Motivo.Trim());
     }
 
-    private async Task<IActionResult> Revisar(int Id, string Estado, string? Observacion)
+    private async Task<IActionResult> Revisar(Documento Doc, string Estado, string? Observacion)
     {
-        var Doc = await Contexto.Documentos.FirstOrDefaultAsync(d => d.Id == Id);
-        if (Doc is null) return NotFound(Fallo("Documento no encontrado"));
         Doc.Estado = Estado;
         Doc.Observacion = Observacion;
         Doc.FechaRevision = DateTime.Now;
+        Doc.RevisadoPor = Usuario;
+        if (Doc.IdTrabajador is int Dueno)
+            Verificacion.Registrar(Dueno, Usuario, Estado == Documento.Aprobado ? "Documento aprobado" : "Documento rechazado",
+                $"{Doc.Tipo}: {Doc.NombreOriginal}" + (Observacion is null ? "" : $" — {Observacion}"));
         await Contexto.SaveChangesAsync();
-        return Ok(new ResponseAPI<int> { EsCorrecto = true, Valor = Id, Mensaje = Estado == Documento.Aprobado ? "Documento aprobado" : "Documento rechazado" });
+        return Ok(new ResponseAPI<int> { EsCorrecto = true, Valor = Doc.Id, Mensaje = Estado == Documento.Aprobado ? "Documento aprobado" : "Documento rechazado" });
     }
 
     public static IQueryable<DocumentoDTO> Proyectar(IQueryable<Documento> Origen) =>
@@ -144,16 +202,18 @@ public class DocumentoController : ControllerBase
         {
             Id = d.Id,
             IdPropiedad = d.IdPropiedad,
-            TituloPropiedad = d.IdPropiedadNavigation.Titulo,
-            IdTrabajador = d.IdPropiedadNavigation.IdTrabajador,
-            Anunciante = d.IdPropiedadNavigation.IdTrabajadorNavigation.Nombre + " " + d.IdPropiedadNavigation.IdTrabajadorNavigation.Apellido,
+            TituloPropiedad = d.IdPropiedad == null ? "Identidad del anunciante" : d.IdPropiedadNavigation!.Titulo,
+            IdTrabajador = d.IdTrabajador ?? 0,
+            Anunciante = d.IdTrabajadorNavigation == null ? "" : d.IdTrabajadorNavigation.Nombre + " " + d.IdTrabajadorNavigation.Apellido,
             Tipo = d.Tipo,
             NombreOriginal = d.NombreOriginal,
             TamanoBytes = d.TamanoBytes,
             Estado = d.Estado,
             Observacion = d.Observacion,
             FechaSubida = d.FechaSubida,
-            FechaRevision = d.FechaRevision
+            FechaRevision = d.FechaRevision,
+            ChecksCumplidos = d.ChecksCumplidos == null ? new List<string>() : d.ChecksCumplidos.Split(',', StringSplitOptions.None).ToList(),
+            RevisadoPor = d.RevisadoPor
         });
 
     private static ResponseAPI<int> Fallo(string Mensaje) => new() { EsCorrecto = false, Mensaje = Mensaje };
