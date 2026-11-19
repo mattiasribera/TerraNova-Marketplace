@@ -34,6 +34,7 @@ public partial class Trabajador
     public bool Verificado { get; set; }
     public DateTime? FechaVerificacion { get; set; }
     public string? ObservacionVerificacion { get; set; }
+    public string? MotivoSuspension { get; set; }
 
     public virtual ICollection<Suscripcion> Suscripciones { get; set; } = new List<Suscripcion>();
 

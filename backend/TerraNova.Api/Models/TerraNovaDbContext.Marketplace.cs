@@ -11,12 +11,15 @@ public partial class TerraNovaDbContext
 
     public virtual DbSet<Suscripcion> Suscripciones { get; set; }
 
+    public virtual DbSet<Documento> Documentos { get; set; }
+
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Propiedad>(entity =>
         {
             entity.Property(e => e.Destacada).HasDefaultValue(false);
             entity.Property(e => e.FolioReal).HasMaxLength(50);
+            entity.Property(e => e.MotivoRetiro).HasMaxLength(300);
         });
 
         modelBuilder.Entity<Trabajador>(entity =>
@@ -24,6 +27,23 @@ public partial class TerraNovaDbContext
             entity.Property(e => e.Nit).HasMaxLength(20);
             entity.Property(e => e.FechaVerificacion).HasColumnType("datetime");
             entity.Property(e => e.ObservacionVerificacion).HasMaxLength(300);
+            entity.Property(e => e.MotivoSuspension).HasMaxLength(300);
+        });
+
+        modelBuilder.Entity<Documento>(entity =>
+        {
+            entity.ToTable("Documentos");
+            entity.Property(e => e.Tipo).HasMaxLength(20);
+            entity.Property(e => e.Archivo).HasMaxLength(100);
+            entity.Property(e => e.NombreOriginal).HasMaxLength(200);
+            entity.Property(e => e.Estado).HasMaxLength(20);
+            entity.Property(e => e.Observacion).HasMaxLength(300);
+            entity.Property(e => e.FechaSubida).HasColumnType("datetime");
+            entity.Property(e => e.FechaRevision).HasColumnType("datetime");
+            entity.HasOne(d => d.IdPropiedadNavigation).WithMany(p => p.Documentos)
+                .HasForeignKey(d => d.IdPropiedad)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_Documentos_Propiedades");
         });
 
         modelBuilder.Entity<Suscripcion>(entity =>

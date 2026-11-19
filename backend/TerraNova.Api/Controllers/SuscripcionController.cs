@@ -127,7 +127,7 @@ public class SuscripcionController : ControllerBase
         return Ok(new ResponseAPI<int> { EsCorrecto = true, Valor = id, Mensaje = "Solicitud rechazada" });
     }
 
-    private static IQueryable<SuscripcionDTO> Proyectar(IQueryable<Suscripcion> Origen) =>
+    public static IQueryable<SuscripcionDTO> Proyectar(IQueryable<Suscripcion> Origen) =>
         Origen.OrderByDescending(s => s.FechaSolicitud).Select(s => new SuscripcionDTO
         {
             Id = s.Id,

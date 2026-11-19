@@ -59,7 +59,7 @@ namespace TerraNova.Api.Services
 
         public static bool EsBase64(string? Valor) => Valor != null && Valor.StartsWith("data:");
 
-        private static string? DetectarTipo(byte[] B)
+        public static string? DetectarTipo(byte[] B)
         {
             if (B.Length >= 3 && B[0] == 0xFF && B[1] == 0xD8 && B[2] == 0xFF) return "image/jpeg";
             if (B.Length >= 8 && B[0] == 0x89 && B[1] == 0x50 && B[2] == 0x4E && B[3] == 0x47) return "image/png";

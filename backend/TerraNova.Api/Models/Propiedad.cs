@@ -45,6 +45,11 @@ public partial class Propiedad
     // Numero de folio real en Derechos Reales (declarado por el anunciante)
     public string? FolioReal { get; set; }
 
+    // Motivo si un administrador retiro el aviso (moderacion)
+    public string? MotivoRetiro { get; set; }
+
+    public virtual ICollection<Documento> Documentos { get; set; } = new List<Documento>();
+
     public virtual ICollection<Consulta> Consultas { get; set; } = new List<Consulta>();
 
     public virtual Trabajador IdTrabajadorNavigation { get; set; } = null!;

@@ -37,8 +37,13 @@ public class AnuncioController : ControllerBase
     [HttpGet("Mios")]
     public async Task<IActionResult> Mios()
     {
-        var Lista = await Contexto.Propiedades.AsNoTracking()
-            .Where(p => p.IdTrabajador == IdPropio)
+        var Lista = await Proyectar(Contexto.Propiedades.AsNoTracking().Where(p => p.IdTrabajador == IdPropio)).ToListAsync();
+        return Ok(new ResponseAPI<List<AnuncioDTO>> { EsCorrecto = true, Valor = Lista });
+    }
+
+    // Tambien la usa AdminController para la ficha del anunciante
+    public static IQueryable<AnuncioDTO> Proyectar(IQueryable<Propiedad> Origen) =>
+        Origen
             .OrderByDescending(p => p.FechaPublicacion)
             .Select(p => new AnuncioDTO
             {
@@ -61,11 +66,10 @@ public class AnuncioController : ControllerBase
                 Destacada = p.Destacada,
                 FolioReal = p.FolioReal,
                 FechaPublicacion = p.FechaPublicacion,
-                ConsultasNuevas = p.Consultas.Count(c => c.Estado == "Nueva")
-            })
-            .ToListAsync();
-        return Ok(new ResponseAPI<List<AnuncioDTO>> { EsCorrecto = true, Valor = Lista });
-    }
+                ConsultasNuevas = p.Consultas.Count(c => c.Estado == "Nueva"),
+                DocumentacionVerificada = p.Documentos.Any(d => d.Tipo == Documento.TipoFolioReal && d.Estado == Documento.Aprobado),
+                DocumentosPendientes = p.Documentos.Count(d => d.Estado == Documento.Pendiente)
+            });
 
     [HttpPost("Guardar")]
     public async Task<IActionResult> Guardar([FromBody] AnuncioDTO Datos)

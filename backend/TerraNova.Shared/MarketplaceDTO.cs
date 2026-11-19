@@ -24,6 +24,8 @@ namespace TerraNova.Shared
         public double? Latitud { get; set; }
         public double? Longitud { get; set; }
         public bool Destacada { get; set; }
+        // Un administrador reviso el folio real (los documentos NO son publicos, solo esta marca)
+        public bool DocumentacionVerificada { get; set; }
         public DateTime FechaPublicacion { get; set; }
         // Nombre visible de quien publica (agente o dueño); el contacto va por el formulario
         public string Anunciante { get; set; } = string.Empty;

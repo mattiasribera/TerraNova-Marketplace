@@ -13,6 +13,8 @@ builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, relo
 builder.Services.AddControllers(options =>
     {
         options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+        // Cuentas suspendidas: se corta el acceso aunque el token siga vigente
+        options.Filters.Add<UsuarioActivoFiltro>();
     })
     .ConfigureApiBehaviorOptions(options =>
     {
@@ -42,6 +44,7 @@ builder.Services.AddDbContext<TerraNovaDbContext>(opciones =>
 builder.Services.AddTransient<ServicioEmail>();
 builder.Services.AddSingleton<ServicioImagenes>();
 builder.Services.AddScoped<ServicioPlanes>();
+builder.Services.AddSingleton<ServicioDocumentos>();
 
 // ===== Seguridad: autenticacion con token JWT =====
 builder.Services.AddSingleton<ServicioToken>();

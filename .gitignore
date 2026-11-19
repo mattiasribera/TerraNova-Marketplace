@@ -12,6 +12,9 @@ appsettings.Local.json
 backend/TerraNova.Api/wwwroot/imagenes/**
 !backend/TerraNova.Api/wwwroot/imagenes/.gitkeep
 
+# Private property documents (never committed, never served directly)
+backend/TerraNova.Api/AlmacenPrivado/
+
 # ===== Angular =====
 node_modules/
 dist/

@@ -44,3 +44,32 @@ BEGIN
     );
 END
 GO
+
+-- ===== Fase 3: documentos de las propiedades (archivos privados, se muestran con marca de agua) =====
+IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'Documentos') AND type = 'U')
+BEGIN
+    CREATE TABLE Documentos (
+        Id INT IDENTITY(1,1) NOT NULL,
+        IdPropiedad INT NOT NULL,
+        Tipo NVARCHAR(20) NOT NULL,             -- FolioReal | Titulo | Plano | Impuestos | Autorizacion | Otro
+        Archivo NVARCHAR(100) NOT NULL,         -- nombre interno (guid), fuera de wwwroot
+        NombreOriginal NVARCHAR(200) NOT NULL,
+        TamanoBytes BIGINT NOT NULL,
+        Estado NVARCHAR(20) NOT NULL DEFAULT 'Pendiente',   -- Pendiente | Aprobado | Rechazado
+        Observacion NVARCHAR(300) NULL,
+        FechaSubida DATETIME NOT NULL DEFAULT GETDATE(),
+        FechaRevision DATETIME NULL,
+        CONSTRAINT PK_Documentos PRIMARY KEY (Id),
+        CONSTRAINT FK_Documentos_Propiedades FOREIGN KEY (IdPropiedad) REFERENCES Propiedades(Id) ON DELETE CASCADE
+    );
+END
+GO
+
+-- Motivo de suspension de una cuenta de anunciante
+IF COL_LENGTH('Trabajadores', 'MotivoSuspension') IS NULL
+    ALTER TABLE Trabajadores ADD MotivoSuspension NVARCHAR(300) NULL;
+GO
+-- Motivo cuando el admin retira un aviso (moderacion)
+IF COL_LENGTH('Propiedades', 'MotivoRetiro') IS NULL
+    ALTER TABLE Propiedades ADD MotivoRetiro NVARCHAR(300) NULL;
+GO

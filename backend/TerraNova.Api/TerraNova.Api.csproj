@@ -15,12 +15,15 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="SkiaSharp" Version="4.157.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.157.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
   </ItemGroup>
 
   <!-- El script de la BD se copia junto a la API para crear la base automaticamente -->
   <ItemGroup>
     <None Include="..\BaseDatos\ScriptCompleto.sql" Link="BaseDatos\ScriptCompleto.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Recursos\OpenSans-Semibold.ttf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\BaseDatos\Actualizaciones.sql" Link="BaseDatos\Actualizaciones.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

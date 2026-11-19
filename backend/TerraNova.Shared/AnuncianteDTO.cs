@@ -109,6 +109,8 @@ namespace TerraNova.Shared
 
         public DateTime FechaPublicacion { get; set; }
         public int ConsultasNuevas { get; set; }
+        public bool DocumentacionVerificada { get; set; }
+        public int DocumentosPendientes { get; set; }
     }
 
     public class SolicitudPlanDTO
@@ -163,5 +165,63 @@ namespace TerraNova.Shared
         public DateOnly FechaRegistro { get; set; }
         public int Propiedades { get; set; }
         public string? ObservacionVerificacion { get; set; }
+    }
+
+    // ===== Fase 3: documentos y administracion =====
+
+    public class DocumentoDTO
+    {
+        public int Id { get; set; }
+        public int IdPropiedad { get; set; }
+        public string TituloPropiedad { get; set; } = string.Empty;
+        public int IdTrabajador { get; set; }
+        public string Anunciante { get; set; } = string.Empty;
+        public string Tipo { get; set; } = string.Empty;
+        public string NombreOriginal { get; set; } = string.Empty;
+        public long TamanoBytes { get; set; }
+        public string Estado { get; set; } = string.Empty;
+        public string? Observacion { get; set; }
+        public DateTime FechaSubida { get; set; }
+        public DateTime? FechaRevision { get; set; }
+    }
+
+    public class AdminResumenDTO
+    {
+        public int Anunciantes { get; set; }
+        public int AnunciantesPendientes { get; set; }
+        public int AnunciantesSuspendidos { get; set; }
+        public int PropiedadesPublicadas { get; set; }
+        public int PropiedadesOcultas { get; set; }
+        public int DocumentosPendientes { get; set; }
+        public int PagosPendientes { get; set; }
+        public decimal IngresosMesBs { get; set; }
+        public int SuscripcionesActivas { get; set; }
+        public int ConsultasMes { get; set; }
+    }
+
+    public class AnuncianteResumenDTO
+    {
+        public int IdTrabajador { get; set; }
+        public string NombreCompleto { get; set; } = string.Empty;
+        public string Ci { get; set; } = string.Empty;
+        public string? Nit { get; set; }
+        public string Telefono { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public bool Verificado { get; set; }
+        public bool Activo { get; set; }
+        public string Plan { get; set; } = string.Empty;
+        public DateTime? PlanVence { get; set; }
+        public int PropiedadesActivas { get; set; }
+        public int DocumentosPendientes { get; set; }
+        public DateOnly FechaRegistro { get; set; }
+    }
+
+    public class AnuncianteDetalleDTO : AnuncianteResumenDTO
+    {
+        public string? ObservacionVerificacion { get; set; }
+        public string? MotivoSuspension { get; set; }
+        public List<AnuncioDTO> Propiedades { get; set; } = new();
+        public List<DocumentoDTO> Documentos { get; set; } = new();
+        public List<SuscripcionDTO> Suscripciones { get; set; } = new();
     }
 }

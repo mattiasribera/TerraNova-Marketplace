@@ -180,6 +180,7 @@ public class PublicoController : ControllerBase
             Latitud = p.Latitud,
             Longitud = p.Longitud,
             Destacada = p.Destacada,
+            DocumentacionVerificada = p.Documentos.Any(d => d.Tipo == Documento.TipoFolioReal && d.Estado == Documento.Aprobado),
             FechaPublicacion = p.FechaPublicacion,
             Anunciante = p.IdTrabajadorNavigation.Nombre + " " + p.IdTrabajadorNavigation.Apellido
         });
