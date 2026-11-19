@@ -1,20 +1,25 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, map, Observable, throwError } from 'rxjs';
+import { catchError, map, Observable, shareReplay, throwError } from 'rxjs';
 import { API_URL } from './api.config';
 import { ApiResponse } from './models';
 import {
+  AccountDocumentType,
   AdminAdvertiser,
   AdminAdvertiserDetail,
   AdminSummary,
   AdvertiserProfile,
   AdvertiserStatus,
+  DocumentChecklist,
   DocumentType,
   Inquiry,
   Listing,
+  MyVerification,
   PendingAdvertiser,
   PropertyDocument,
   Subscription,
+  VerificationProcedure,
+  VerificationStepCode,
 } from './panel.models';
 
 /** Authenticated endpoints used by the web panel (the token is added by authInterceptor). */
@@ -22,6 +27,7 @@ import {
 export class PanelService {
   private readonly http = inject(HttpClient);
   private readonly api = `${inject(API_URL)}/api`;
+  private checklist$?: Observable<DocumentChecklist>;
 
   // ----- Advertiser account -----
   profile(): Observable<AdvertiserProfile> {
@@ -29,6 +35,14 @@ export class PanelService {
   }
   updateProfile(telefono: string, nit?: string): Observable<string> {
     return this.send('put', '/Cuenta/Perfil', { telefono, nit });
+  }
+  /** Own verification steps and identity documents. */
+  myVerification(): Observable<MyVerification> {
+    return this.get<MyVerification>('/Cuenta/Verificacion');
+  }
+  /** Uploads a private identity document (CI) of the advertiser account. */
+  uploadAccountDocument(type: AccountDocumentType, file: File): Observable<PropertyDocument> {
+    return this.upload(`/Documento/SubirCuenta?tipo=${encodeURIComponent(type)}`, file);
   }
 
   // ----- Listings -----
@@ -62,16 +76,19 @@ export class PanelService {
   }
   /** Uploads a private document image of the advertiser's own listing. */
   uploadDocument(propertyId: number, type: DocumentType, file: File): Observable<PropertyDocument> {
-    const form = new FormData();
-    form.append('archivo', file);
-    const url = `${this.api}/Documento/Subir/${propertyId}?tipo=${encodeURIComponent(type)}`;
-    return this.http.post<ApiResponse<PropertyDocument>>(url, form).pipe(
-      map((r) => {
-        if (!r.esCorrecto || !r.valor) throw new Error(r.mensaje ?? 'No se pudo subir el documento');
-        return r.valor;
+    return this.upload(`/Documento/Subir/${propertyId}?tipo=${encodeURIComponent(type)}`, file);
+  }
+  /** Review checklist by document type; fetched once and cached (a failed load is retried next time). */
+  documentChecklist(): Observable<DocumentChecklist> {
+    this.checklist$ ??= this.get<DocumentChecklist>('/Documento/Checklist').pipe(
+      map((c) => c ?? {}),
+      catchError((e: Error) => {
+        this.checklist$ = undefined;
+        return throwError(() => e);
       }),
-      catchError((e) => throwError(() => (e instanceof HttpErrorResponse ? this.error(e) : e))),
+      shareReplay(1),
     );
+    return this.checklist$;
   }
   deleteDocument(id: number): Observable<string> {
     return this.send('delete', `/Documento/${id}`);
@@ -115,6 +132,19 @@ export class PanelService {
   pendingAdvertisers(): Observable<PendingAdvertiser[]> {
     return this.get<PendingAdvertiser[]>('/Verificacion/Pendientes');
   }
+  verificationProcedure(id: number): Observable<VerificationProcedure> {
+    return this.get<VerificationProcedure>(`/Verificacion/${id}`);
+  }
+  /** Manual steps only (CONTACTO, NIT); "Observado" requires a note. */
+  setVerificationStep(
+    id: number,
+    code: VerificationStepCode,
+    estado: 'Cumplido' | 'Observado' | 'Pendiente',
+    nota?: string,
+  ): Observable<string> {
+    return this.send('put', `/Verificacion/${id}/Pasos/${code}`, { estado, nota });
+  }
+  /** Fails with "No se puede verificar: faltan ..." while a mandatory step is missing. */
   verifyAdvertiser(id: number): Observable<string> {
     return this.send('put', `/Verificacion/Aprobar/${id}`, {});
   }
@@ -125,8 +155,9 @@ export class PanelService {
   pendingDocuments(): Observable<PropertyDocument[]> {
     return this.get<PropertyDocument[]>('/Documento/Pendientes');
   }
-  approveDocument(id: number): Observable<string> {
-    return this.send('put', `/Documento/Aprobar/${id}`, {});
+  /** Approval requires every checklist item code of the document type. */
+  approveDocument(id: number, checks: string[]): Observable<string> {
+    return this.send('put', `/Documento/Aprobar/${id}`, { checks });
   }
   rejectDocument(id: number, motivo: string): Observable<string> {
     return this.send('put', `/Documento/Rechazar/${id}`, { motivo });
@@ -153,6 +184,18 @@ export class PanelService {
   }
 
   // ----- helpers -----
+  private upload(path: string, file: File): Observable<PropertyDocument> {
+    const form = new FormData();
+    form.append('archivo', file);
+    return this.http.post<ApiResponse<PropertyDocument>>(`${this.api}${path}`, form).pipe(
+      map((r) => {
+        if (!r.esCorrecto || !r.valor) throw new Error(r.mensaje ?? 'No se pudo subir el documento');
+        return r.valor;
+      }),
+      catchError((e) => throwError(() => (e instanceof HttpErrorResponse ? this.error(e) : e))),
+    );
+  }
+
   private get<T>(path: string): Observable<T> {
     return this.http.get<ApiResponse<T>>(`${this.api}${path}`).pipe(
       map((r) => r.valor as T),

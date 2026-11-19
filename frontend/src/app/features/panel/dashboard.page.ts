@@ -4,16 +4,17 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { PanelService } from '../../core/panel.service';
+import { MyVerificationPanel } from './my-verification';
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, MyVerificationPanel],
   template: `
     <h1>Resumen</h1>
     @if (profile(); as p) {
       @if (!p.verificado) {
         <div class="alert warn">
-          <strong>Cuenta en revisión.</strong> Tus propiedades se publicarán cuando verifiquemos tus datos (CI {{ p.ci }}).
+          <strong>Cuenta en revisión.</strong> Tus propiedades se publicarán cuando completemos tu verificación (abajo ves cada paso).
           @if (p.observacionVerificacion) { <p>Observación del administrador: {{ p.observacionVerificacion }}</p> }
         </div>
       } @else {
@@ -34,6 +35,8 @@ import { PanelService } from '../../core/panel.service';
           <a class="btn outline" routerLink="/panel/plan">Mejorar plan</a>
         }
       </div>
+
+      <app-my-verification [phone]="p.telefono" />
 
       <h2>Mis datos</h2>
       <p>{{ p.nombre }} {{ p.apellido }} · CI {{ p.ci }} · NIT {{ p.nit || 'no informado' }}<br />{{ p.telefono }} · {{ p.email }}</p>

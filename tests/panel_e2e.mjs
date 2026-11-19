@@ -92,6 +92,7 @@ try {
   check('registro -> /panel', (await evaluate('location.pathname')) === '/panel', await evaluate('location.href'));
   const dash = await text();
   check('resumen muestra cuenta en revision y plan Particular', dash.includes('Cuenta en revisión') && dash.includes('Particular'), dash);
+  check('anunciante ve su procedimiento de verificacion', dash.includes('Tu verificación') && dash.includes('Identidad') && dash.includes('Titularidad'), dash);
   await shot('panel-resumen.png');
 
   // Create a listing through the form
@@ -180,6 +181,9 @@ try {
   await evaluate(`[...document.querySelectorAll('a')].find((a) => a.textContent.includes('Lucía Demo')).click()`);
   await sleep(2500);
   check('ficha del anunciante', (await text()).includes('Suspender cuenta'), await text());
+  const ficha = await text();
+  check('ficha abre en el procedimiento con 4 pasos', ['Identidad', 'Contacto', 'NIT', 'Titularidad', 'Historial'].every((t) => ficha.includes(t)), ficha);
+  check('verificar cuenta deshabilitado si faltan pasos', await evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Verificar cuenta'); return !!b && b.disabled; })()`));
   await shot('admin-ficha.png');
   await go(`${WEB}/panel/admin/verificaciones`);
   check('admin ve a Lucía pendiente', (await text()).includes('Lucía Demo'), await text());

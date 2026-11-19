@@ -4,11 +4,12 @@ import { RouterLink } from '@angular/router';
 import { DOCUMENT_TYPE_LABELS, PropertyDocument } from '../../../core/panel.models';
 import { PanelService } from '../../../core/panel.service';
 import { DocumentViewer } from '../../../shared/document-viewer';
+import { ApproveDocumentDialog } from './approve-document-dialog';
 
 /** Table of documents with the admin review actions (Ver / Aprobar / Rechazar). */
 @Component({
   selector: 'app-document-review-list',
-  imports: [DatePipe, RouterLink, DocumentViewer],
+  imports: [DatePipe, RouterLink, DocumentViewer, ApproveDocumentDialog],
   template: `
     <div class="table-wrap">
       <table>
@@ -26,7 +27,13 @@ import { DocumentViewer } from '../../../shared/document-viewer';
           @for (d of documents(); track d.id) {
             <tr>
               <td>{{ labels[d.tipo] ?? d.tipo }}<br /><small class="muted name">{{ d.nombreOriginal }} · {{ size(d) }}</small></td>
-              <td><a [routerLink]="['/propiedad', d.idPropiedad]" target="_blank">{{ d.tituloPropiedad }}</a></td>
+              <td>
+                @if (d.idPropiedad !== null) {
+                  <a [routerLink]="['/propiedad', d.idPropiedad]" target="_blank">{{ d.tituloPropiedad }}</a>
+                } @else {
+                  {{ d.tituloPropiedad || 'Identidad del anunciante' }}
+                }
+              </td>
               @if (showAdvertiser()) {
                 <td><a [routerLink]="['/panel/admin/anunciantes', d.idTrabajador]">{{ d.anunciante }}</a></td>
               }
@@ -34,12 +41,18 @@ import { DocumentViewer } from '../../../shared/document-viewer';
               <td>
                 <span class="tag" [class.ok]="d.estado === 'Aprobado'" [class.warn]="d.estado === 'Pendiente'" [class.bad]="d.estado === 'Rechazado'">{{ d.estado }}</span>
                 @if (d.observacion) { <br /><small class="muted">{{ d.observacion }}</small> }
+                @if (d.estado === 'Aprobado' && d.checksCumplidos.length) {
+                  <br /><small class="muted">{{ d.checksCumplidos.length }} {{ d.checksCumplidos.length === 1 ? 'control confirmado' : 'controles confirmados' }}</small>
+                }
+                @if (d.revisadoPor && d.estado !== 'Pendiente') {
+                  <br /><small class="muted">Revisó {{ d.revisadoPor }}@if (d.fechaRevision) { · {{ d.fechaRevision | date: 'dd/MM/yy' }} }</small>
+                }
               </td>
               <td>
                 <div class="actions">
                   <button type="button" class="btn outline small" (click)="viewing.set(d)">Ver</button>
                   @if (d.estado !== 'Aprobado') {
-                    <button type="button" class="btn small" (click)="approve(d)">Aprobar</button>
+                    <button type="button" class="btn small" (click)="approving.set(d)">Aprobar</button>
                   }
                   @if (d.estado !== 'Rechazado') {
                     <button type="button" class="btn outline small" (click)="reject(d)">Rechazar</button>
@@ -56,6 +69,9 @@ import { DocumentViewer } from '../../../shared/document-viewer';
 
     @if (viewing(); as d) {
       <app-document-viewer [document]="d" (closed)="viewing.set(null)" />
+    }
+    @if (approving(); as d) {
+      <app-approve-document-dialog [document]="d" (approved)="onApproved($event)" (closed)="approving.set(null)" />
     }
   `,
   styles: `
@@ -75,6 +91,7 @@ export class DocumentReviewList {
   private readonly panel = inject(PanelService);
   protected readonly labels: Partial<Record<string, string>> = DOCUMENT_TYPE_LABELS;
   protected readonly viewing = signal<PropertyDocument | null>(null);
+  protected readonly approving = signal<PropertyDocument | null>(null);
 
   protected size(d: PropertyDocument): string {
     return d.tamanoBytes >= 1024 * 1024
@@ -82,12 +99,9 @@ export class DocumentReviewList {
       : `${Math.max(1, Math.round(d.tamanoBytes / 1024))} KB`;
   }
 
-  protected approve(d: PropertyDocument): void {
-    if (!confirm(`¿Aprobar "${this.labels[d.tipo] ?? d.tipo}" de ${d.tituloPropiedad}?`)) return;
-    this.panel.approveDocument(d.id).subscribe({
-      next: (m) => this.changed.emit(m),
-      error: (e: Error) => this.failed.emit(e.message),
-    });
+  protected onApproved(message: string): void {
+    this.approving.set(null);
+    this.changed.emit(message);
   }
 
   protected reject(d: PropertyDocument): void {

@@ -5,12 +5,13 @@ import { AdminAdvertiserDetail, advertiserStatus, Listing, planName } from '../.
 import { PanelService } from '../../../core/panel.service';
 import { PricePipe } from '../../../shared/price.pipe';
 import { DocumentReviewList } from './document-review-list';
+import { VerificationProcedurePanel } from './verification-procedure';
 
-type Tab = 'propiedades' | 'documentos' | 'pagos';
+type Tab = 'verificacion' | 'propiedades' | 'documentos' | 'pagos';
 
 @Component({
   selector: 'app-admin-advertiser-detail-page',
-  imports: [DatePipe, DecimalPipe, RouterLink, PricePipe, DocumentReviewList],
+  imports: [DatePipe, DecimalPipe, RouterLink, PricePipe, DocumentReviewList, VerificationProcedurePanel],
   template: `
     <a routerLink="/panel/admin/anunciantes">&larr; Anunciantes</a>
     @if (message()) { <p class="info" role="status">{{ message() }}</p> }
@@ -37,8 +38,7 @@ type Tab = 'propiedades' | 'documentos' | 'pagos';
         }
         <div class="actions">
           @if (!a.verificado && a.activo) {
-            <button type="button" class="btn small" (click)="verify(a)">Verificar</button>
-            <button type="button" class="btn outline small" (click)="observe(a)">Observar</button>
+            <button type="button" class="btn small" (click)="tab.set('verificacion')">Ver procedimiento de verificación</button>
           }
           @if (a.activo) {
             <button type="button" class="btn outline small danger" (click)="suspend(a)">Suspender cuenta</button>
@@ -49,6 +49,9 @@ type Tab = 'propiedades' | 'documentos' | 'pagos';
       </section>
 
       <div class="tabs" role="tablist">
+        <button type="button" role="tab" [attr.aria-selected]="tab() === 'verificacion'" [class.active]="tab() === 'verificacion'" (click)="tab.set('verificacion')">
+          Verificación
+        </button>
         <button type="button" role="tab" [attr.aria-selected]="tab() === 'propiedades'" [class.active]="tab() === 'propiedades'" (click)="tab.set('propiedades')">
           Propiedades ({{ a.propiedades.length }})
         </button>
@@ -61,6 +64,13 @@ type Tab = 'propiedades' | 'documentos' | 'pagos';
       </div>
 
       @switch (tab()) {
+        @case ('verificacion') {
+          <app-verification-procedure
+            [advertiserId]="a.idTrabajador"
+            [refresh]="refresh()"
+            (changed)="load()"
+            (openDocuments)="tab.set('documentos')" />
+        }
         @case ('propiedades') {
           <div class="table-wrap">
             <table>
@@ -153,24 +163,15 @@ export class AdminAdvertiserDetailPage implements OnInit {
 
   private readonly panel = inject(PanelService);
   protected readonly advertiser = signal<AdminAdvertiserDetail | null>(null);
-  protected readonly tab = signal<Tab>('propiedades');
+  protected readonly tab = signal<Tab>('verificacion');
   protected readonly message = signal('');
+  /** Bumped after header actions (suspend, reactivate, ...) so the procedure reloads its history. */
+  protected readonly refresh = signal(0);
   protected readonly state = advertiserStatus;
   protected readonly plan = (a: AdminAdvertiserDetail) => planName(a.plan);
 
   ngOnInit(): void {
     this.load();
-  }
-
-  protected verify(a: AdminAdvertiserDetail): void {
-    if (!confirm(`¿Confirmás que verificaste la identidad de ${a.nombreCompleto}?`)) return;
-    this.panel.verifyAdvertiser(a.idTrabajador).subscribe({ next: (m) => this.done(m), error: (e: Error) => this.message.set(e.message) });
-  }
-
-  protected observe(a: AdminAdvertiserDetail): void {
-    const reason = prompt('Motivo (lo verá el anunciante):');
-    if (!reason?.trim()) return;
-    this.panel.observeAdvertiser(a.idTrabajador, reason.trim()).subscribe({ next: (m) => this.done(m), error: (e: Error) => this.message.set(e.message) });
   }
 
   protected suspend(a: AdminAdvertiserDetail): void {
@@ -192,10 +193,11 @@ export class AdminAdvertiserDetailPage implements OnInit {
 
   protected done(message: string): void {
     this.message.set(message);
+    this.refresh.update((n) => n + 1);
     this.load();
   }
 
-  private load(): void {
+  protected load(): void {
     this.panel.adminAdvertiser(Number(this.id())).subscribe({
       next: (a) => {
         if (!a) {

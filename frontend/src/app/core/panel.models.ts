@@ -112,11 +112,17 @@ export interface PendingAdvertiser {
   fechaRegistro: string;
   propiedades: number;
   observacionVerificacion?: string;
+  /** Mandatory verification steps already fulfilled. */
+  pasosCumplidos: number;
+  pasosObligatorios: number;
 }
 
 // ----- Property documents (private, shown only with a watermark) -----
 
-export type DocumentType = 'FolioReal' | 'Titulo' | 'Plano' | 'Impuestos' | 'Autorizacion' | 'Otro';
+export type PropertyDocumentType = 'FolioReal' | 'Titulo' | 'Plano' | 'Impuestos' | 'Autorizacion' | 'Otro';
+/** Identity documents of the advertiser account (not tied to a listing). */
+export type AccountDocumentType = 'CiAnverso' | 'CiReverso';
+export type DocumentType = PropertyDocumentType | AccountDocumentType;
 export type DocumentStatus = 'Pendiente' | 'Aprobado' | 'Rechazado';
 
 /** User-facing label of each document type. */
@@ -127,11 +133,18 @@ export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   Impuestos: 'Impuestos al día',
   Autorizacion: 'Autorización del propietario',
   Otro: 'Otro',
+  CiAnverso: 'CI anverso',
+  CiReverso: 'CI reverso',
 };
+
+/** Types an advertiser can upload for a listing. */
+export const PROPERTY_DOCUMENT_TYPES: PropertyDocumentType[] = ['FolioReal', 'Titulo', 'Plano', 'Impuestos', 'Autorizacion', 'Otro'];
+export const ACCOUNT_DOCUMENT_TYPES: AccountDocumentType[] = ['CiAnverso', 'CiReverso'];
 
 export interface PropertyDocument {
   id: number;
-  idPropiedad: number;
+  /** Null for account (identity) documents. */
+  idPropiedad: number | null;
   tituloPropiedad: string;
   idTrabajador: number;
   anunciante: string;
@@ -142,6 +155,66 @@ export interface PropertyDocument {
   observacion?: string;
   fechaSubida: string;
   fechaRevision?: string;
+  /** Checklist item codes confirmed by the reviewer on approval. */
+  checksCumplidos: string[];
+  revisadoPor?: string;
+}
+
+export interface ChecklistItem {
+  codigo: string;
+  texto: string;
+}
+
+/** Review checklist by document type. */
+export type DocumentChecklist = Partial<Record<DocumentType, ChecklistItem[]>>;
+
+// ----- Advertiser verification procedure -----
+
+export type VerificationStepCode = 'IDENTIDAD' | 'CONTACTO' | 'NIT' | 'TITULARIDAD';
+export type VerificationStepStatus = 'Pendiente' | 'Cumplido' | 'Observado' | 'NoAplica';
+
+export interface VerificationStep {
+  codigo: VerificationStepCode;
+  titulo: string;
+  descripcion: string;
+  automatico: boolean;
+  obligatorio: boolean;
+  estado: VerificationStepStatus;
+  nota?: string;
+  revisadoPor?: string;
+  fecha?: string;
+}
+
+export interface VerificationEvent {
+  fecha: string;
+  usuario: string;
+  accion: string;
+  detalle?: string;
+}
+
+export interface VerificationProcedure {
+  idTrabajador: number;
+  nombreCompleto: string;
+  ci: string;
+  nit?: string;
+  telefono: string;
+  email: string;
+  verificado: boolean;
+  activo: boolean;
+  observacionVerificacion?: string;
+  pasos: VerificationStep[];
+  puedeAprobar: boolean;
+  faltantes: string[];
+  documentosCuenta: PropertyDocument[];
+  eventos: VerificationEvent[];
+}
+
+/** What the advertiser sees about their own verification (GET /Cuenta/Verificacion). */
+export interface MyVerification {
+  verificado: boolean;
+  observacionVerificacion?: string;
+  pasos: VerificationStep[];
+  documentosCuenta: PropertyDocument[];
 }
 
 // ----- Admin -----

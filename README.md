@@ -95,13 +95,26 @@ así una base ya creada recibe las tablas y columnas nuevas sin perder datos.
   documentos y pagos, suspender/reactivar), `/panel/admin/documentos` (cola de revisión), verificaciones y pagos.
 - Una cuenta suspendida pierde el acceso en la siguiente petición aunque su token siga vigente.
 
+## Procedimiento de verificación (fase 4)
+
+Aprobar una cuenta exige completar los pasos obligatorios (la API devuelve 400 si falta alguno):
+
+1. **Identidad** (automático): CI anverso y reverso aprobados, cada uno con su checklist.
+2. **Contacto** (manual): llamada o WhatsApp al teléfono registrado, con nota.
+3. **NIT** (manual, solo si lo informó): padrón del SIN.
+4. **Titularidad** (automático): al menos una propiedad con folio real aprobado.
+
+Cada tipo de documento tiene un checklist definido en el servidor (`ServicioVerificacion.Checklists`) y aprobarlo
+exige confirmar todos los ítems. Todo queda en el historial de auditoría (`VerificacionEventos`).
+
 ## Pruebas
 
 Con la API (5160) y el sitio (4200) corriendo:
 
 ```bash
 python tests/api_fase2.py     # 34 casos contra la API real (permisos, límites, pagos, verificación)
-python tests/api_fase3.py     # 30 casos: documentos privados, marca de agua, admin, suspensión
+python tests/api_fase3.py     # documentos privados, marca de agua, admin, suspensión
+python tests/api_fase4.py     # 31 casos: procedimiento de verificación, checklists, historial
 node tests/panel_e2e.mjs .     # navegador real (Edge headless): registro, panel, mapa, documentos, admin, móvil
 ```
 

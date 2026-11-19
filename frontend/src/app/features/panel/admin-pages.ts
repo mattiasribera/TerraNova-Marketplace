@@ -1,33 +1,40 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { PendingAdvertiser, Subscription } from '../../core/panel.models';
 import { PanelService } from '../../core/panel.service';
 
 @Component({
   selector: 'app-verifications-page',
-  imports: [DatePipe],
+  imports: [DatePipe, RouterLink],
   template: `
     <h1>Verificación de anunciantes</h1>
-    <p class="muted">Confirmá la identidad (CI) y el NIT antes de aprobar: llamá al anunciante y consultá el padrón del SIN.
-      Hasta que no apruebes, sus avisos no son públicos.</p>
+    <p class="muted">Cada anunciante pasa por un procedimiento: identidad (fotos del CI), contacto telefónico, NIT en el padrón
+      del SIN y titularidad (un folio real aprobado). Hasta que no esté verificado, sus avisos no son públicos.</p>
     @if (message()) { <p class="info" role="status">{{ message() }}</p> }
     @for (a of pending(); track a.idTrabajador) {
       <article class="box item">
-        <strong>{{ a.nombreCompleto }}</strong>
+        <div class="row">
+          <strong>{{ a.nombreCompleto }}</strong>
+          <span class="tag" [class.ok]="complete(a)" [class.warn]="!complete(a)">{{ a.pasosCumplidos }}/{{ a.pasosObligatorios }} pasos</span>
+        </div>
         <span>CI {{ a.ci }} · NIT {{ a.nit || 'no informado' }} · {{ a.telefono }} · {{ a.email }}</span>
         <span class="muted">Registrado el {{ a.fechaRegistro | date: 'dd/MM/yyyy' }} · {{ a.propiedades }} propiedades cargadas</span>
-        @if (a.observacionVerificacion) { <span class="muted">Observación anterior: {{ a.observacionVerificacion }}</span> }
+        @if (a.observacionVerificacion) { <span class="muted">Observación: {{ a.observacionVerificacion }}</span> }
         <div class="actions">
-          <button class="btn small" (click)="approve(a)">Verificar</button>
-          <button class="btn outline small" (click)="observe(a)">Observar</button>
+          <a class="btn small" [routerLink]="['/panel/admin/anunciantes', a.idTrabajador]">Abrir procedimiento</a>
         </div>
       </article>
     } @empty {
       <p>No hay anunciantes pendientes.</p>
     }
   `,
-  styles: `.item { margin-bottom: 10px; gap: 4px; } .actions { display: flex; gap: 8px; margin-top: 6px; }`,
+  styles: `
+    .item { margin-bottom: 10px; gap: 4px; overflow-wrap: anywhere; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .actions { display: flex; gap: 8px; margin-top: 6px; }
+  `,
 })
 export class VerificationsPage {
   private readonly panel = inject(PanelService);
@@ -35,27 +42,11 @@ export class VerificationsPage {
   protected readonly message = signal('');
 
   constructor() {
-    this.load();
+    this.panel.pendingAdvertisers().subscribe({ next: (list) => this.pending.set(list ?? []), error: (e: Error) => this.message.set(e.message) });
   }
 
-  protected approve(a: PendingAdvertiser): void {
-    if (!confirm(`¿Confirmás que verificaste la identidad de ${a.nombreCompleto}?`)) return;
-    this.panel.verifyAdvertiser(a.idTrabajador).subscribe({ next: (m) => this.done(m), error: (e: Error) => this.message.set(e.message) });
-  }
-
-  protected observe(a: PendingAdvertiser): void {
-    const reason = prompt('Motivo (lo verá el anunciante):');
-    if (!reason?.trim()) return;
-    this.panel.observeAdvertiser(a.idTrabajador, reason.trim()).subscribe({ next: (m) => this.done(m), error: (e: Error) => this.message.set(e.message) });
-  }
-
-  private done(message: string): void {
-    this.message.set(message);
-    this.load();
-  }
-
-  private load(): void {
-    this.panel.pendingAdvertisers().subscribe({ next: (list) => this.pending.set(list), error: (e: Error) => this.message.set(e.message) });
+  protected complete(a: PendingAdvertiser): boolean {
+    return a.pasosObligatorios > 0 && a.pasosCumplidos >= a.pasosObligatorios;
   }
 }
 

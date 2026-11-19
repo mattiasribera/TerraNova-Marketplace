@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DOCUMENT_TYPE_LABELS, DocumentType, PropertyDocument } from '../../core/panel.models';
+import { DOCUMENT_TYPE_LABELS, PROPERTY_DOCUMENT_TYPES, PropertyDocument, PropertyDocumentType } from '../../core/panel.models';
 import { PanelService } from '../../core/panel.service';
 import { DocumentViewer } from '../../shared/document-viewer';
 
@@ -85,9 +85,9 @@ export class ListingDocuments implements OnInit {
 
   private readonly panel = inject(PanelService);
   protected readonly labels: Partial<Record<string, string>> = DOCUMENT_TYPE_LABELS;
-  protected readonly types = Object.keys(DOCUMENT_TYPE_LABELS) as DocumentType[];
+  protected readonly types = PROPERTY_DOCUMENT_TYPES;
   protected readonly maxDocuments = MAX_DOCUMENTS;
-  protected type: DocumentType = 'FolioReal';
+  protected type: PropertyDocumentType = 'FolioReal';
   protected readonly documents = signal<PropertyDocument[]>([]);
   protected readonly viewing = signal<PropertyDocument | null>(null);
   protected readonly uploading = signal(false);
