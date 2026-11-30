@@ -7,6 +7,8 @@ var builder = WebApplication.CreateBuilder(args);
 // Configuracion propia de cada PC (cadena de conexion, correo). Este archivo NO se sube a GitHub:
 // cada compañero crea el suyo copiando appsettings.Local.example.json
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+// Las variables de entorno (las del hosting) mandan sobre appsettings.Local.json
+builder.Configuration.AddEnvironmentVariables();
 
 // Add services to the container.
 
@@ -78,12 +80,23 @@ var app = builder.Build();
 // Primera ejecucion en una PC nueva: crea la base de datos con BaseDatos/ScriptCompleto.sql
 try
 {
-    if (InicializadorBaseDatos.Ejecutar(builder.Configuration.GetConnectionString("CadenaSql"), app.Logger))
+    // Con la demo publica tambien se completa en cada inicio (es idempotente): si un inicio anterior
+    // creo las tablas pero fallo antes de cargar los datos, este lo termina.
+    if (InicializadorBaseDatos.Ejecutar(builder.Configuration.GetConnectionString("CadenaSql"), app.Logger)
+        || Demo.Habilitada(app.Configuration))
     {
         // Base recien creada: se llena con datos de demostracion (agentes, propiedades con foto, ventas, visitas)
         using var Alcance = app.Services.CreateScope();
         var Resumen = GeneradorDemo.Generar(Alcance.ServiceProvider.GetRequiredService<TerraNovaDbContext>(), CompletarFotos: true);
         app.Logger.LogWarning("Datos de demostración: {Resumen}", Resumen);
+    }
+    if (Demo.Habilitada(app.Configuration))
+    {
+        // Demo publica: anunciantes, planes, documentos y consultas del marketplace (idempotente)
+        using var Alcance = app.Services.CreateScope();
+        var Servicios = Alcance.ServiceProvider;
+        if (await Demo.GenerarMarketplace(Servicios.GetRequiredService<TerraNovaDbContext>(), Servicios.GetRequiredService<ServicioDocumentos>()))
+            app.Logger.LogWarning("Datos del marketplace para la demo pública generados.");
     }
 }
 catch (Exception ex)
@@ -106,6 +119,7 @@ app.UseStaticFiles();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UsarGuardiaDemo();
 app.UseRateLimiter();
 
 app.MapControllers();

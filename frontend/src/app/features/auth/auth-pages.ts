@@ -1,7 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../core/auth.service';
+import { AuthService, DemoRole } from '../../core/auth.service';
+import { environment } from '../../../environments/environment';
 
 /** Only allow internal redirects (avoids open redirects via ?volver=https://...). */
 function safeReturnUrl(value: string | null): string {
@@ -26,7 +27,25 @@ function safeReturnUrl(value: string | null): string {
         <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Ingresando...' : 'Ingresar' }}</button>
         <p class="muted">¿Querés publicar? <a routerLink="/registro">Creá tu cuenta</a></p>
       </form>
+      @if (demo) {
+        <section class="box demo" aria-labelledby="demo-title">
+          <h2 id="demo-title">Demo: entrá con un clic</h2>
+          <p class="muted">Cuentas de demostración con datos inventados. No hace falta contraseña.</p>
+          @for (option of demoOptions; track option.role) {
+            <button type="button" class="btn outline demo-option" [disabled]="busy()" (click)="enterDemo(option.role)">
+              <strong>{{ option.label }}</strong>
+              <span>{{ option.detail }}</span>
+            </button>
+          }
+          <p class="muted">¿Solo querés mirar? <a routerLink="/propiedades">Recorré el catálogo</a> sin cuenta.</p>
+        </section>
+      }
     </div>
+  `,
+  styles: `
+    .demo { margin-top: 16px; }
+    .btn.demo-option { display: grid; gap: 2px; justify-items: start; justify-content: stretch; text-align: left; }
+    .btn.demo-option span { font-weight: 400; font-size: 14px; }
   `,
 })
 export class LoginPage {
@@ -37,6 +56,12 @@ export class LoginPage {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly showPassword = signal(false);
+  protected readonly demo = environment.demo;
+  protected readonly demoOptions: { role: DemoRole; label: string; detail: string }[] = [
+    { role: 'Anunciante', label: 'Anunciante verificado', detail: 'Sus avisos, consultas recibidas, plan y verificación' },
+    { role: 'Agente', label: 'Agente de la inmobiliaria', detail: 'Consultas y gestión interna' },
+    { role: 'Admin', label: 'Administrador', detail: 'Verificar anunciantes, revisar documentos y aprobar pagos' },
+  ];
   protected readonly form = inject(FormBuilder).nonNullable.group({
     userName: ['', Validators.required],
     password: ['', Validators.required],
@@ -50,7 +75,17 @@ export class LoginPage {
     const { userName, password } = this.form.getRawValue();
     this.busy.set(true);
     this.error.set('');
-    this.auth.login(userName, password).subscribe({
+    this.follow(this.auth.login(userName, password));
+  }
+
+  protected enterDemo(role: DemoRole): void {
+    this.busy.set(true);
+    this.error.set('');
+    this.follow(this.auth.loginDemo(role));
+  }
+
+  private follow(signIn: ReturnType<AuthService['login']>): void {
+    signIn.subscribe({
       next: () => this.router.navigateByUrl(this.returnUrl),
       error: (e: Error) => {
         this.error.set(e.message);

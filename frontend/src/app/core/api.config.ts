@@ -1,6 +1,7 @@
 import { InjectionToken } from '@angular/core';
+import { environment } from '../../environments/environment';
 
-/** Base URL of TerraNova.Api. Override it in app.config.ts for production. */
+/** Base URL of TerraNova.Api, per build configuration (src/environments). */
 export const API_URL = new InjectionToken<string>('API_URL', {
-  factory: () => 'http://localhost:5160',
+  factory: () => environment.apiUrl,
 });

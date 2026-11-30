@@ -13,7 +13,10 @@ const app = express();
 // Only these hostnames are rendered on the server (protects against SSRF via the Host header).
 // In production set ALLOWED_HOSTS=tudominio.bo,www.tudominio.bo
 const allowedHosts = (process.env['ALLOWED_HOSTS'] ?? 'localhost').split(',').map((h) => h.trim());
-const angularApp = new AngularNodeAppEngine({ allowedHosts });
+// On Vercel the edge sets X-Forwarded-Host/Proto; without trusting them the host check fails and
+// every route falls back to client-side rendering.
+const trustProxyHeaders = process.env['VERCEL'] ? ['x-forwarded-host', 'x-forwarded-proto'] : undefined;
+const angularApp = new AngularNodeAppEngine({ allowedHosts, trustProxyHeaders });
 
 /**
  * Example Express Rest API endpoints can be defined here.

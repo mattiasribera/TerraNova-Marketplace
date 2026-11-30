@@ -9,6 +9,7 @@ namespace TerraNova.Api.Services
         public const string PoliticaCors = "SitioWeb";
         public const string PoliticaConsultas = "Consultas";
         public const string PoliticaRegistro = "Registro";
+        public const string PoliticaDemo = "Demo";
 
         public static IServiceCollection AgregarSeguridadPublica(this IServiceCollection Servicios, IConfiguration Configuracion)
         {
@@ -32,6 +33,12 @@ namespace TerraNova.Api.Services
                     RateLimitPartition.GetFixedWindowLimiter(
                         Contexto.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
                         _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromHours(1) }));
+
+                // Entrada con un clic de la demo publica: 20 por minuto por IP
+                Opciones.AddPolicy(PoliticaDemo, Contexto =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        Contexto.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+                        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
             });
             return Servicios;
         }
