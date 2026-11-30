@@ -25,3 +25,10 @@ frontend/.vscode/
 .env
 Thumbs.db
 *.log
+
+# ===== Python =====
+__pycache__/
+*.pyc
+
+# ===== Local task logs =====
+odd/
