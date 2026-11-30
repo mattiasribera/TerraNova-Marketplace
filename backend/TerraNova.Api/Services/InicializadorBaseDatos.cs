@@ -73,6 +73,17 @@ namespace TerraNova.Api.Services
             Datos.InitialCatalog = "master";
             using var Conexion = new SqlConnection(Datos.ConnectionString);
             Conexion.Open();
+
+            // El error 4060 tambien aparece si la base EXISTE pero este usuario no puede abrirla
+            // (sin permisos, fuera de linea): en ese caso no se crea ni se borra nada.
+            using (var Existe = new SqlCommand("SELECT DB_ID(@Nombre)", Conexion))
+            {
+                Existe.Parameters.AddWithValue("@Nombre", NombreBd);
+                if (Existe.ExecuteScalar() is not DBNull and not null)
+                    throw new InvalidOperationException(
+                        $"La base '{NombreBd}' existe pero este usuario no puede abrirla. Revise los permisos del usuario de la cadena 'CadenaSql'.");
+            }
+
             Log.LogWarning("La base '{Bd}' no existe en {Servidor}. Creándola con ScriptCompleto.sql...", NombreBd, Datos.DataSource);
 
             try
@@ -112,7 +123,7 @@ namespace TerraNova.Api.Services
             var SinCreate = Regex.Replace(Script,
                 @"IF\s+NOT\s+EXISTS\s*\(\s*SELECT\s+name\s+FROM\s+sys\.databases[\s\S]*?\bEND\b", "",
                 RegexOptions.IgnoreCase);
-            return Regex.Replace(SinCreate, @"^\s*USE\s+\[?\w+\]?\s*;?\s*$", "",
+            return Regex.Replace(SinCreate, @"^\s*USE\s+\[?[\w.\-]+\]?\s*;?\s*$", "",
                 RegexOptions.Multiline | RegexOptions.IgnoreCase);
         }
 

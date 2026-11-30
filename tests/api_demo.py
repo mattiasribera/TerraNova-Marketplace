@@ -42,6 +42,8 @@ for rol, usuario in [("Anunciante", "sofia"), ("Agente", "lucia"), ("Admin", "ad
     sesiones[rol] = v.get("token")
     if rol == "Anunciante":
         id_sofia = v.get("idTrabajador")
+    if rol == "Agente":
+        id_lucia = v.get("idTrabajador")
 s, r, _ = ingresar("Root")
 chequear("Rol desconocido -> 400", s == 400, (s, r))
 
@@ -88,6 +90,23 @@ s, r = req("PUT", f"/Admin/Anunciantes/{id_sofia}/Suspender", {"motivo": "prueba
 chequear("Guardia: suspender al anunciante de la demo -> 403", s == 403, (s, r))
 s, r = req("PUT", f"/Verificacion/Observar/{id_sofia}", {"nota": "prueba"}, tAdmin)
 chequear("Guardia: observar al anunciante de la demo -> 403", s == 403, (s, r))
+s, r = req("PUT", f"/Trabajador/Modificar/{id_sofia}", {"id": id_sofia, "nombre": "Sofía", "apellido": "Rojas Vaca",
+          "ci": "9876543", "cargo": "Anunciante", "telefono": "76543210", "email": "otra@demo.bo", "activo": False}, tAdmin)
+chequear("Guardia: editar el trabajador de la cuenta demo -> 403", s == 403, (s, r))
+s, r = req("PUT", f"/Trabajador/Modificar/{id_lucia}", {"id": id_lucia, "nombre": "Lucía"}, sesiones["Agente"])
+chequear("Guardia: el agente demo no edita su ficha -> 403", s == 403, (s, r))
+id_aviso = avisos[0].get("id") if avisos else 0
+s, r = req("PUT", f"/Admin/Propiedades/{id_aviso}/Retirar", {"motivo": "prueba"}, tAdmin)
+chequear("Guardia: retirar un aviso de la demo (admin) -> 403", s == 403, (s, r))
+s, r = req("PUT", f"/Anuncio/Retirar/{id_aviso}", {"motivo": "prueba"}, tA)
+chequear("Guardia: retirar un aviso de la demo (anunciante) -> 403", s == 403, (s, r))
+docs = [d for a in avisos for d in ((req("GET", f"/Documento/Propiedad/{a.get('id')}", token=tAdmin)[1] or {}).get("valor") or [])]
+id_doc = docs[0].get("id") if docs else 0
+chequear("La demo tiene un documento de propiedad para probar", id_doc > 0, docs)
+s, r = req("PUT", f"/Documento/Rechazar/{id_doc}", {"motivo": "prueba"}, tAdmin)
+chequear("Guardia: rechazar un documento de la demo -> 403", s == 403, (s, r))
+s, r = req("DELETE", f"/Documento/{id_doc}", token=tAdmin)
+chequear("Guardia: borrar un documento de la demo -> 403", s == 403, (s, r))
 if diego:
     id_diego = diego.get("idTrabajador") or diego.get("id")
     s, r = req("PUT", f"/Admin/Anunciantes/{id_diego}/Suspender", {"motivo": "prueba de la demo"}, tAdmin)

@@ -25,13 +25,15 @@ namespace TerraNova.Api.Services
             ["Admin"] = UsuarioAdmin,
         };
 
-        public static bool Habilitada(IConfiguration Config) => Config.GetValue<bool>("Demo:Habilitado");
+        // "true"/"false"; cualquier otro valor deja la demo apagada en vez de romper cada peticion
+        public static bool Habilitada(IConfiguration Config) =>
+            bool.TryParse(Config["Demo:Habilitado"], out var Valor) && Valor;
 
         // ===== Datos =====
         // Idempotente: si el anunciante de la demo ya existe, no hace nada.
         public static async Task<bool> GenerarMarketplace(TerraNovaDbContext Contexto, ServicioDocumentos Documentos)
         {
-            if (await Contexto.Trabajadores.AnyAsync(T => T.Email == EmailAnunciante))
+            if (await Contexto.Usuarios.AnyAsync(U => U.NombreUsuario == UsuarioAnunciante))
                 return false;
 
             var Hoy = DateTime.Now;
@@ -195,6 +197,7 @@ namespace TerraNova.Api.Services
         private static async Task<bool> Bloquear(HttpContext Http)
         {
             var Metodo = Http.Request.Method;
+            if (!HttpMethods.IsPut(Metodo) && !HttpMethods.IsDelete(Metodo)) return false;
             var Ruta = (Http.Request.Path.Value ?? "").TrimEnd('/').ToLowerInvariant();
 
             // Usuarios: cambiar clave/rol o borrar cuentas (incluidas las de los botones)
@@ -203,16 +206,31 @@ namespace TerraNova.Api.Services
             if (HttpMethods.IsPut(Metodo) && (Ruta.StartsWith("/api/usuario/modificar/") || Ruta == "/api/cuenta/perfil"))
                 return true;
 
-            // Suspender u observar al anunciante de la demo lo sacaria del catalogo
-            if (HttpMethods.IsPut(Metodo) && (Ruta.StartsWith("/api/admin/anunciantes/") && Ruta.EndsWith("/suspender")
-                                             || Ruta.StartsWith("/api/verificacion/observar/")))
-            {
-                var Id = Ruta.Split('/').Select(P => int.TryParse(P, out var N) ? N : (int?)null).LastOrDefault(N => N is not null);
-                if (Id is null) return false;
-                var Contexto = Http.RequestServices.GetRequiredService<TerraNovaDbContext>();
-                return await Contexto.Trabajadores.AnyAsync(T => T.Id == Id && T.Email == EmailAnunciante);
-            }
+            // Acciones sobre las cuentas de los botones o sobre los avisos y documentos del anunciante demo
+            var Id = UltimoNumero(Ruta);
+            if (Id is null) return false;
+            var Contexto = Http.RequestServices.GetRequiredService<TerraNovaDbContext>();
+            var Cuentas = await Contexto.Usuarios
+                .Where(U => U.IdTrabajador != null && UsuarioPorRol.Values.Contains(U.NombreUsuario))
+                .Select(U => U.IdTrabajador!.Value).ToListAsync();
+
+            if (HttpMethods.IsPut(Metodo) && (Ruta.StartsWith("/api/trabajador/modificar/")
+                || Ruta.StartsWith("/api/admin/anunciantes/") && Ruta.EndsWith("/suspender")
+                || Ruta.StartsWith("/api/verificacion/observar/")))
+                return Cuentas.Contains(Id.Value);
+
+            if (HttpMethods.IsPut(Metodo) && (Ruta.StartsWith("/api/admin/propiedades/") && Ruta.EndsWith("/retirar")
+                || Ruta.StartsWith("/api/anuncio/retirar/")))
+                return await Contexto.Propiedades.AnyAsync(P => P.Id == Id && Cuentas.Contains(P.IdTrabajador));
+
+            if (HttpMethods.IsPut(Metodo) && Ruta.StartsWith("/api/documento/rechazar/")
+                || HttpMethods.IsDelete(Metodo) && Ruta.StartsWith("/api/documento/"))
+                return await Contexto.Documentos.AnyAsync(D => D.Id == Id && (D.IdTrabajador != null && Cuentas.Contains(D.IdTrabajador.Value)
+                    || D.IdPropiedad != null && Cuentas.Contains(D.IdPropiedadNavigation!.IdTrabajador)));
             return false;
         }
+
+        private static int? UltimoNumero(string Ruta) =>
+            Ruta.Split('/').Select(P => int.TryParse(P, out var N) ? N : (int?)null).LastOrDefault(N => N is not null);
     }
 }

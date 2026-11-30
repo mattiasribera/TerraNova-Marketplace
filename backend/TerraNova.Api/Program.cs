@@ -80,7 +80,10 @@ var app = builder.Build();
 // Primera ejecucion en una PC nueva: crea la base de datos con BaseDatos/ScriptCompleto.sql
 try
 {
-    if (InicializadorBaseDatos.Ejecutar(builder.Configuration.GetConnectionString("CadenaSql"), app.Logger))
+    // Con la demo publica tambien se completa en cada inicio (es idempotente): si un inicio anterior
+    // creo las tablas pero fallo antes de cargar los datos, este lo termina.
+    if (InicializadorBaseDatos.Ejecutar(builder.Configuration.GetConnectionString("CadenaSql"), app.Logger)
+        || Demo.Habilitada(app.Configuration))
     {
         // Base recien creada: se llena con datos de demostracion (agentes, propiedades con foto, ventas, visitas)
         using var Alcance = app.Services.CreateScope();
