@@ -7,6 +7,8 @@ var builder = WebApplication.CreateBuilder(args);
 // Configuracion propia de cada PC (cadena de conexion, correo). Este archivo NO se sube a GitHub:
 // cada compañero crea el suyo copiando appsettings.Local.example.json
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+// Las variables de entorno (las del hosting) mandan sobre appsettings.Local.json
+builder.Configuration.AddEnvironmentVariables();
 
 // Add services to the container.
 
@@ -85,6 +87,14 @@ try
         var Resumen = GeneradorDemo.Generar(Alcance.ServiceProvider.GetRequiredService<TerraNovaDbContext>(), CompletarFotos: true);
         app.Logger.LogWarning("Datos de demostración: {Resumen}", Resumen);
     }
+    if (Demo.Habilitada(app.Configuration))
+    {
+        // Demo publica: anunciantes, planes, documentos y consultas del marketplace (idempotente)
+        using var Alcance = app.Services.CreateScope();
+        var Servicios = Alcance.ServiceProvider;
+        if (await Demo.GenerarMarketplace(Servicios.GetRequiredService<TerraNovaDbContext>(), Servicios.GetRequiredService<ServicioDocumentos>()))
+            app.Logger.LogWarning("Datos del marketplace para la demo pública generados.");
+    }
 }
 catch (Exception ex)
 {
@@ -106,6 +116,7 @@ app.UseStaticFiles();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UsarGuardiaDemo();
 app.UseRateLimiter();
 
 app.MapControllers();

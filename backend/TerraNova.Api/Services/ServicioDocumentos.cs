@@ -39,7 +39,14 @@ namespace TerraNova.Api.Services
 
             using var Memoria = new MemoryStream();
             await Archivo.CopyToAsync(Memoria);
-            var Bytes = Memoria.ToArray();
+            return await GuardarBytes(Memoria.ToArray());
+        }
+
+        // Misma validacion para bytes generados en el servidor (datos de demostracion)
+        public async Task<string> GuardarBytes(byte[] Bytes)
+        {
+            if (Bytes.Length == 0 || Bytes.Length > TamanoMaximo)
+                throw new InvalidOperationException("El documento debe pesar entre 1 byte y 8 MB");
             if (ServicioImagenes.DetectarTipo(Bytes) is null)
                 throw new InvalidOperationException("Por ahora solo se aceptan fotos o escaneos en JPG, PNG o WEBP");
 
