@@ -1,5 +1,10 @@
 {
-  "framework": "angular",
+  "framework": null,
+  "installCommand": "npm ci",
   "buildCommand": "ng build --configuration production,demo",
-  "installCommand": "npm ci"
+  "outputDirectory": "dist/frontend/browser",
+  "functions": {
+    "api/ssr.mjs": { "includeFiles": "dist/frontend/server/**" }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/ssr?__path=$1" }]
 }
