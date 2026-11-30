@@ -92,6 +92,7 @@ if diego:
     id_diego = diego.get("idTrabajador") or diego.get("id")
     s, r = req("PUT", f"/Admin/Anunciantes/{id_diego}/Suspender", {"motivo": "prueba de la demo"}, tAdmin)
     chequear("Guardia: suspender a otro anunciante sigue permitido", s != 403, (s, r))
+    req("PUT", f"/Admin/Anunciantes/{id_diego}/Reactivar", None, tAdmin)  # deja la demo como estaba
 
 print(f"\n{fallos} fallos")
 sys.exit(1 if fallos else 0)

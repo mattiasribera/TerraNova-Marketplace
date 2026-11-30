@@ -9,6 +9,9 @@ import { LoginResult, Registration, Session } from './panel.models';
 
 const STORAGE_KEY = 'terranova.session';
 
+/** Accounts behind the one-click buttons of the public demo (api/Demo/Ingresar). */
+export type DemoRole = 'Anunciante' | 'Agente' | 'Admin';
+
 /** Reads the "exp" claim (seconds) of a JWT without validating it; the API is the one that validates. */
 function tokenExpiry(token: string): number {
   try {
@@ -42,15 +45,24 @@ export class AuthService {
   readonly role = computed(() => this.state()?.role ?? null);
 
   login(userName: string, password: string): Observable<Session> {
-    return this.http
-      .post<ApiResponse<LoginResult>>(`${this.baseUrl}/api/Usuario/Login`, { nombreUsuario: userName, contrasena: password })
-      .pipe(
-        map((r) => {
-          if (!r.esCorrecto || !r.valor) throw new Error(r.mensaje ?? 'Usuario o contraseña incorrectos');
-          return this.start(r.valor);
-        }),
-        catchError((e) => throwError(() => (e instanceof HttpErrorResponse ? apiError(e, 'No se pudo iniciar sesión') : e))),
-      );
+    return this.signIn(
+      this.http.post<ApiResponse<LoginResult>>(`${this.baseUrl}/api/Usuario/Login`, { nombreUsuario: userName, contrasena: password }),
+    );
+  }
+
+  /** Public demo: signs in as the demo account of that role, no password. */
+  loginDemo(role: DemoRole): Observable<Session> {
+    return this.signIn(this.http.post<ApiResponse<LoginResult>>(`${this.baseUrl}/api/Demo/Ingresar`, null, { params: { rol: role } }));
+  }
+
+  private signIn(request: Observable<ApiResponse<LoginResult>>): Observable<Session> {
+    return request.pipe(
+      map((r) => {
+        if (!r.esCorrecto || !r.valor) throw new Error(r.mensaje ?? 'Usuario o contraseña incorrectos');
+        return this.start(r.valor);
+      }),
+      catchError((e) => throwError(() => (e instanceof HttpErrorResponse ? apiError(e, 'No se pudo iniciar sesión') : e))),
+    );
   }
 
   register(data: Registration): Observable<string> {

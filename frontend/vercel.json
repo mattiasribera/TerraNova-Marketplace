@@ -1,0 +1,5 @@
+{
+  "framework": "angular",
+  "buildCommand": "ng build --configuration production,demo",
+  "installCommand": "npm ci"
+}
