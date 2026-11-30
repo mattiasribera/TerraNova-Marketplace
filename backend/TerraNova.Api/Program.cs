@@ -97,6 +97,8 @@ try
         var Servicios = Alcance.ServiceProvider;
         if (await Demo.GenerarMarketplace(Servicios.GetRequiredService<TerraNovaDbContext>(), Servicios.GetRequiredService<ServicioDocumentos>()))
             app.Logger.LogWarning("Datos del marketplace para la demo pública generados.");
+        if (await Demo.GenerarMasAnunciantes(Servicios.GetRequiredService<TerraNovaDbContext>(), Servicios.GetRequiredService<ServicioDocumentos>()))
+            app.Logger.LogWarning("Segunda tanda de anunciantes de la demo generada.");
     }
 }
 catch (Exception ex)

@@ -115,6 +115,173 @@ namespace TerraNova.Api.Services
             return true;
         }
 
+        // ===== Mas anunciantes (segunda tanda, idempotente por su propio marcador) =====
+        // Para que el catalogo, las consultas y la cola del admin se vean con movimiento. Los avisos
+        // copian zona, coordenadas y foto de propiedades ya cargadas del mismo tipo, asi el mapa
+        // y las fotos siguen siendo coherentes.
+        private const string MarcadorExtra = "marcelo.antelo@demo.terranova.bo";
+
+        private record AnuncianteDemo(string Nombre, string Apellido, string Ci, string Telefono, string? Nit,
+            string? Plan, int Avisos, string[] Tipos, bool Alquiler, string Estado, int DiasAlta);
+
+        private static readonly AnuncianteDemo[] Extra =
+        [
+            new("Marcelo", "Antelo Ribera", "7654321", "71122334", "7654321019", "Profesional", 6, ["Casa", "Departamento"], false, "Verificado", 120),
+            new("Carla", "Vaca Díez", "6543217", "72233445", "6543217016", "Inmobiliaria", 7, ["Casa", "Departamento", "Terreno", "Local"], false, "Verificado", 210),
+            new("Roberto", "Suárez Peña", "5432176", "73344556", null, null, 1, ["Casa"], false, "Verificado", 30),
+            new("Gabriela", "Justiniano Roca", "4321765", "74455667", null, "Profesional", 4, ["Departamento"], true, "Verificado", 75),
+            new("Andrés", "Paz Gutiérrez", "3217654", "75566778", "3217654011", "Profesional", 3, ["Terreno"], false, "Verificado", 55),
+            new("Valeria", "Rojas Céspedes", "2176543", "76677889", null, "Profesional", 2, ["Departamento"], true, "Pendiente", 3),
+            new("Luis", "Fernández Toledo", "1765432", "77788990", null, null, 1, ["Casa"], false, "Observado", 6),
+        ];
+
+        private static readonly string[] Interesados =
+        [
+            "Mariela Rojas", "Diego Áñez", "Paola Saucedo", "Fernando Ortiz", "Lucía Melgar", "Jorge Chávez", "Natalia Pinto",
+            "Óscar Montaño", "Silvia Aguilera", "Ricardo Barba", "Daniela Moreno", "Hugo Arteaga", "Camila Soliz", "Iván Peña"
+        ];
+
+        private static readonly string[] Mensajes =
+        [
+            "¿Sigue disponible? Me interesa.", "¿Aceptan crédito hipotecario?", "¿El precio es negociable?",
+            "¿Tiene expensas? ¿Cuánto?", "Quisiera más fotos del interior.", "¿Admiten mascotas?",
+            "¿Los papeles están al día?", "Busco algo para mudarme el próximo mes."
+        ];
+
+        public static async Task<bool> GenerarMasAnunciantes(TerraNovaDbContext Contexto, ServicioDocumentos Documentos)
+        {
+            if (await Contexto.Trabajadores.AnyAsync(T => T.Email == MarcadorExtra))
+                return false;
+
+            var Azar = new Random(2027);
+            var Hoy = DateTime.Now;
+            var Planes = await Contexto.Planes.ToDictionaryAsync(P => P.Nombre);
+            var Plantillas = await Contexto.Propiedades.AsNoTracking()
+                .Where(P => P.ImagenUrl != null && P.ImagenUrl.StartsWith("https://") && P.Latitud != null)
+                .ToListAsync();
+            if (Plantillas.Count == 0) return false;
+            var Hash = BCrypt.Net.BCrypt.HashPassword(ClaveAnunciantes);
+            var Factura = 2;
+
+            foreach (var D in Extra)
+            {
+                var Email = $"{Normalizar(D.Nombre)}.{Normalizar(D.Apellido.Split(' ')[0])}@demo.terranova.bo";
+                var A = NuevoAnunciante(D.Nombre, D.Apellido, D.Ci, D.Telefono, Email, Hoy.AddDays(-D.DiasAlta));
+                A.Nit = D.Nit;
+                A.Verificado = D.Estado == "Verificado";
+                A.FechaVerificacion = A.Verificado ? Hoy.AddDays(-D.DiasAlta + 4) : null;
+                A.ObservacionVerificacion = D.Estado == "Observado" ? "La foto del CI está borrosa: vuelva a subirla con buena luz." : null;
+                Contexto.Usuarios.Add(new Usuario
+                {
+                    NombreUsuario = Normalizar(D.Nombre) + "." + Normalizar(D.Apellido.Split(' ')[0]),
+                    ContraseñaHash = Hash, Rol = Permisos.RolAnunciante, Activo = true, IdTrabajadorNavigation = A
+                });
+
+                var MaxDestacadas = D.Plan is null ? 0 : Planes[D.Plan].MaxDestacadas;
+                var Avisos = new List<Propiedad>();
+                for (var I = 0; I < D.Avisos; I++)
+                {
+                    var Tipo = D.Tipos[I % D.Tipos.Length];
+                    var Candidatas = Plantillas.Where(P => P.Tipo == Tipo).ToList();
+                    var T = (Candidatas.Count > 0 ? Candidatas : Plantillas)[Azar.Next(Candidatas.Count > 0 ? Candidatas.Count : Plantillas.Count)];
+                    var Alquiler = D.Alquiler && Tipo != "Terreno";
+                    var Precio = Alquiler
+                        ? (decimal)(Math.Round(T.AreaM2 * (28 + Azar.Next(0, 18)) / 10) * 10)
+                        : Math.Round(T.Precio * (decimal)(0.85 + Azar.NextDouble() * 0.3) / 1000) * 1000;
+                    var Aviso = new Propiedad
+                    {
+                        Titulo = $"{Tipo} {Adjetivo(Tipo, Azar)} en {T.Zona}", Tipo = Tipo, Direccion = T.Direccion, Zona = T.Zona,
+                        Precio = Precio, AreaM2 = T.AreaM2, Habitaciones = T.Habitaciones, Banios = T.Banios, Garajes = T.Garajes,
+                        Estado = "Disponible", TipoOperacion = Alquiler ? "Alquiler" : "Venta",
+                        Descripcion = $"{Tipo} en {T.Zona}, {T.AreaM2:N0} m². Publicado por su {(D.Plan is null ? "dueño" : "agente")}: trato directo, sin comisión de la plataforma.",
+                        ImagenUrl = T.ImagenUrl,
+                        Latitud = Math.Round(T.Latitud!.Value + (Azar.NextDouble() - 0.5) * 0.006, 6),
+                        Longitud = Math.Round(T.Longitud!.Value + (Azar.NextDouble() - 0.5) * 0.006, 6),
+                        FechaPublicacion = Hoy.AddDays(-Azar.Next(1, Math.Max(2, D.DiasAlta - 5))).AddHours(Azar.Next(8, 19)),
+                        Destacada = I < MaxDestacadas && I < 2
+                    };
+                    A.Propiedades.Add(Aviso);
+                    Avisos.Add(Aviso);
+                }
+
+                if (D.Plan is not null)
+                {
+                    var Plan = Planes[D.Plan];
+                    var Activa = D.Estado == "Verificado";
+                    Contexto.Suscripciones.Add(new Suscripcion
+                    {
+                        IdTrabajadorNavigation = A, IdPlan = Plan.Id, Estado = Activa ? Suscripcion.Activa : Suscripcion.Pendiente,
+                        MontoBs = Plan.PrecioMensualBs, MetodoPago = Azar.Next(2) == 0 ? "QR" : "Transferencia",
+                        ReferenciaPago = $"DEMO-{Azar.Next(1000, 9999)}", NumeroFactura = Activa ? $"001-DEMO-{Factura++:D4}" : null,
+                        FechaSolicitud = Hoy.AddDays(Activa ? -Azar.Next(3, 20) : -1),
+                        FechaInicio = Activa ? Hoy.AddDays(-Azar.Next(1, 15)) : null,
+                        FechaFin = Activa ? Hoy.AddDays(Azar.Next(10, 29)) : null
+                    });
+                }
+                await Contexto.SaveChangesAsync();
+
+                // Documentos y pasos segun el estado de la cuenta
+                var Alta = Hoy.AddDays(-D.DiasAlta);
+                var EstadoCi = D.Estado == "Verificado" ? Documento.Aprobado : D.Estado == "Observado" ? Documento.Rechazado : Documento.Pendiente;
+                await AgregarDocumento(Contexto, Documentos, A.Id, null, Documento.TipoCiAnverso, EstadoCi, "CI anverso", Alta.AddDays(1),
+                    EstadoCi == Documento.Rechazado ? "Foto borrosa, no se leen los datos" : null);
+                await AgregarDocumento(Contexto, Documentos, A.Id, null, Documento.TipoCiReverso,
+                    EstadoCi == Documento.Rechazado ? Documento.Pendiente : EstadoCi, "CI reverso", Alta.AddDays(1));
+                await AgregarDocumento(Contexto, Documentos, A.Id, Avisos[0].Id, Documento.TipoFolioReal,
+                    D.Estado == "Verificado" ? Documento.Aprobado : Documento.Pendiente, "Folio real", Alta.AddDays(2));
+                Evento(Contexto, A.Id, "Cuenta creada", "Registro público con aceptación de términos", Alta, Normalizar(D.Nombre) + "." + Normalizar(D.Apellido.Split(' ')[0]));
+                if (D.Estado == "Verificado")
+                {
+                    Contexto.VerificacionPasos.Add(new VerificacionPaso
+                    {
+                        IdTrabajador = A.Id, Codigo = ServicioVerificacion.Contacto, Estado = ServicioVerificacion.Cumplido,
+                        Nota = "Confirmado por llamada", RevisadoPor = UsuarioAdmin, Fecha = Alta.AddDays(3)
+                    });
+                    if (D.Nit is not null)
+                        Contexto.VerificacionPasos.Add(new VerificacionPaso
+                        {
+                            IdTrabajador = A.Id, Codigo = ServicioVerificacion.Nit, Estado = ServicioVerificacion.Cumplido,
+                            Nota = "Padrón del SIN: activo y a su nombre", RevisadoPor = UsuarioAdmin, Fecha = Alta.AddDays(3)
+                        });
+                    Evento(Contexto, A.Id, "Cuenta verificada", "Todos los pasos cumplidos", Alta.AddDays(4), UsuarioAdmin);
+                }
+                else if (D.Estado == "Observado")
+                    Evento(Contexto, A.Id, "Cuenta observada", "La foto del CI está borrosa", Alta.AddDays(2), UsuarioAdmin);
+
+                // Consultas recibidas (solo los avisos publicos reciben)
+                if (A.Verificado)
+                    foreach (var Aviso in Avisos)
+                        for (var K = Azar.Next(0, 4); K > 0; K--)
+                        {
+                            var Visita = Azar.Next(3) == 0;
+                            var Fecha = Hoy.AddDays(-Azar.Next(0, 20)).AddHours(-Azar.Next(0, 10));
+                            Contexto.Consultas.Add(Consulta(Aviso.Id, Visita ? "Visita" : "Consulta", Interesados[Azar.Next(Interesados.Length)],
+                                $"7{Azar.Next(0, 10_000_000):D7}", Mensajes[Azar.Next(Mensajes.Length)],
+                                Visita ? Hoy.AddDays(Azar.Next(1, 8)).Date.AddHours(Azar.Next(9, 18)) : null,
+                                Fecha < Hoy.AddDays(-7) ? "Atendida" : "Nueva", Fecha));
+                        }
+                await Contexto.SaveChangesAsync();
+            }
+            return true;
+        }
+
+        private static string Adjetivo(string Tipo, Random Azar)
+        {
+            string[] Opciones = Tipo switch
+            {
+                "Casa" => ["familiar", "con patio", "de dos plantas", "remodelada", "con piscina", "en condominio"],
+                "Departamento" => ["luminoso", "amoblado", "a estrenar", "con balcón", "céntrico"],
+                "Terreno" => ["esquina", "con servicios", "para inversión", "plano"],
+                _ => ["sobre avenida", "en zona comercial", "con vitrina"],
+            };
+            return Opciones[Azar.Next(Opciones.Length)];
+        }
+
+        private static string Normalizar(string Texto) =>
+            new string(Texto.ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD)
+                .Where(C => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(C) != System.Globalization.UnicodeCategory.NonSpacingMark)
+                .ToArray());
+
         private static Trabajador NuevoAnunciante(string Nombre, string Apellido, string Ci, string Telefono, string Email, DateTime Alta) => new()
         {
             Nombre = Nombre, Apellido = Apellido, Ci = Ci, Telefono = Telefono, Email = Email,
@@ -145,7 +312,7 @@ namespace TerraNova.Api.Services
             });
 
         private static async Task AgregarDocumento(TerraNovaDbContext Contexto, ServicioDocumentos Documentos, int? IdTrabajador,
-            int? IdPropiedad, string Tipo, string Estado, string Titulo, DateTime Fecha)
+            int? IdPropiedad, string Tipo, string Estado, string Titulo, DateTime Fecha, string? Observacion = null)
         {
             var Bytes = ImagenDocumento(Titulo);
             var Aprobado = Estado == Documento.Aprobado;
@@ -153,9 +320,9 @@ namespace TerraNova.Api.Services
             {
                 IdTrabajador = IdTrabajador, IdPropiedad = IdPropiedad, Tipo = Tipo,
                 Archivo = await Documentos.GuardarBytes(Bytes), NombreOriginal = $"{Titulo.ToLowerInvariant().Replace(' ', '-')}.png",
-                TamanoBytes = Bytes.Length, Estado = Estado, FechaSubida = Fecha,
-                FechaRevision = Aprobado ? Fecha.AddDays(1) : null,
-                RevisadoPor = Aprobado ? UsuarioAdmin : null,
+                TamanoBytes = Bytes.Length, Estado = Estado, FechaSubida = Fecha, Observacion = Observacion,
+                FechaRevision = Estado == Documento.Pendiente ? null : Fecha.AddDays(1),
+                RevisadoPor = Estado == Documento.Pendiente ? null : UsuarioAdmin,
                 ChecksCumplidos = Aprobado && ServicioVerificacion.Checklists.TryGetValue(Tipo, out var Items)
                     ? string.Join(",", Items.Select(I => I.Codigo)) : null
             });
