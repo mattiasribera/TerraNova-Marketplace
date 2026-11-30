@@ -6,6 +6,37 @@ en venta o alquiler; los interesados buscan, consultan y piden visitas.
 **Modelo de negocio:** suscripción o publicación paga. La plataforma cobra por publicar o destacar,
 **no cobra comisión por la operación y nunca maneja el dinero** de compradores, inquilinos ni dueños.
 
+**Stack:** ASP.NET Core 10 (C#) · Entity Framework Core · SQL Server · JWT · Angular 21 con SSR · Leaflet + OpenStreetMap · SkiaSharp
+
+## Demo en vivo
+
+**https://terranova-marketplace.vercel.app**
+
+En [Ingresar](https://terranova-marketplace.vercel.app/ingresar) hay botones para entrar con un clic, sin contraseña:
+
+| Cuenta | Qué se puede ver |
+|---|---|
+| Anunciante verificado | Sus avisos, consultas recibidas, plan activo y los pasos de verificación cumplidos |
+| Agente de la inmobiliaria | Consultas y gestión interna |
+| Administrador | Anunciantes por verificar, documentos con checklist y marca de agua, pagos por aprobar |
+
+Sin cuenta se puede recorrer el catálogo, ver fichas con mapa y enviar consultas. Los datos son inventados.
+La API corre en un hosting .NET gratuito y el sitio en Vercel; si la API estuvo inactiva, el primer pedido tarda unos segundos.
+En la demo están desactivadas las acciones que la dejarían rota para el siguiente visitante (cambiar contraseñas, borrar usuarios, suspender al anunciante de ejemplo).
+
+| | |
+|---|---|
+| ![Inicio](docs/screenshots/inicio.png) | ![Catálogo](docs/screenshots/catalogo.png) |
+| ![Panel del anunciante](docs/screenshots/panel-anunciante.png) | ![Documento con marca de agua](docs/screenshots/documento-marca-de-agua.png) |
+
+<details>
+<summary>Más capturas</summary>
+
+![Ficha de propiedad con mapa](docs/screenshots/ficha.png)
+![Panel del administrador](docs/screenshots/panel-admin.png)
+
+</details>
+
 ## Estructura
 
 ```
@@ -137,7 +168,19 @@ Variables mínimas:
 
 - API: `ConnectionStrings__CadenaSql`, `Jwt__Clave`, `Frontend__Origenes__0=https://tudominio.bo`
 - Web: `ALLOWED_HOSTS=tudominio.bo,www.tudominio.bo`, `PORT`
-- La URL de la API para el frontend se cambia en `frontend/src/app/core/api.config.ts`.
+- La URL de la API para el frontend está en `frontend/src/environments/` (`environment.ts` por defecto,
+  `environment.demo.ts` para `ng build --configuration production,demo`).
+- Las variables de entorno mandan sobre `appsettings.Local.json`.
+- Si la base ya existe vacía (la crea el panel del hosting), la API crea las tablas dentro de ella al iniciar;
+  si no existe, la crea desde `master`.
+
+### Demo pública
+
+- API: `Demo__Habilitado=true` carga los datos del marketplace (anunciantes, planes, documentos, consultas),
+  habilita `POST /api/Demo/Ingresar?rol=Anunciante|Agente|Admin` y bloquea las acciones que romperían la demo.
+- Web: `frontend/vercel.json` construye la versión demo; las rutas que no son archivos estáticos pasan por
+  `frontend/api/ssr.mjs`, que ejecuta el servidor SSR de Angular.
+- Pruebas: `python tests/api_demo.py` (con la demo activa) y `python tests/api_demo.py --deshabilitada`.
 
 ## Aviso legal
 
