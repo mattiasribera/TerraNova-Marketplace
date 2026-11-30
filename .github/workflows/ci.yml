@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  api:
+    name: API (.NET 10 + SQL Server)
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          # Throwaway container that only lives for this job
+          MSSQL_SA_PASSWORD: CiOnly-Passw0rd!
+        ports: ["1433:1433"]
+    env:
+      SA_PASSWORD: CiOnly-Passw0rd!
+      SQL_HOST: localhost,1433
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: dotnet build backend/TerraNova.Api -c Release
+      - name: API tests (new database, then pre-created database with the demo on)
+        run: |
+          export SQLCMD="docker exec ${{ job.services.mssql.id }} /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P $SA_PASSWORD -b"
+          export LOG_DIR="$RUNNER_TEMP/api-logs"; mkdir -p "$LOG_DIR"
+          tests/ci/api-tests.sh
+      - name: API logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-logs
+          path: ${{ runner.temp }}/api-logs
+
+  web:
+    name: Web (Angular 21 SSR)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Build (default)
+        run: npx ng build
+      - name: Build (public demo)
+        run: npx ng build --configuration production,demo
